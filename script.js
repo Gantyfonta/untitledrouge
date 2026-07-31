@@ -652,6 +652,9 @@ let entranceDoorDir = null; // 'left' | 'right' | 'top' | 'bottom' | null
 let entranceClosed = true;
 let isTransitioningRoom = false;
 let merchantShopActive = false;
+let merchantSpawnedThisRun = false;
+let enemies = [];
+let enemyProjectiles = [];
 
 let roomTransition = {
     active: false,
@@ -1152,6 +1155,185 @@ function closeDialogue() {
 }
 
 // --- ROOM GENERATION & TRAVERSAL SYSTEM ---
+const ROOM_PUZZLE_PIECES = [
+    // --- STARTER ROOM PUZZLE PIECE ---
+    {
+        id: 'STARTER_PIECE',
+        type: 'STARTER',
+        validEntrances: [null],
+        getExits: () => ['right'],
+        buildObjects: () => [
+            { x: 140, y: 310, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 500, y: 310, width: 140, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // --- MERCHANT ROOM PUZZLE PIECES (Charlie's Shop) ---
+    // 1. Merchant Horizontal: entrance left/right -> exit opposite side (right/left)
+    {
+        id: 'MERCHANT_HORIZONTAL',
+        type: 'MERCHANT',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => [entrance === 'left' ? 'right' : 'left'],
+        buildObjects: () => [
+            // Charlie shop stall elevated in center
+            { x: 330, y: 260, width: 140, height: 18, type: 'PLATFORM' },
+            {
+                x: 380, y: 220, width: 40, height: 40,
+                type: 'NPC',
+                isCharlie: true,
+                dialogue: "Bawk bawk! Welcome to Charlie's Shop! Check out my fine card upgrades!"
+            },
+            // Left and Right stepping platforms
+            { x: 140, y: 320, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 540, y: 320, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 2. Merchant Upward: entrance left/right -> exit top
+    {
+        id: 'MERCHANT_UPWARD',
+        type: 'MERCHANT',
+        validEntrances: ['left', 'right'],
+        getExits: () => ['top'],
+        buildObjects: () => [
+            // Charlie on lower center-left platform
+            { x: 180, y: 300, width: 140, height: 18, type: 'PLATFORM' },
+            {
+                x: 230, y: 260, width: 40, height: 40,
+                type: 'NPC',
+                isCharlie: true,
+                dialogue: "Bawk bawk! Upgrade your cards before heading up the tower!"
+            },
+            // Platform staircase leading to top exit door (x: 350, y: 0)
+            { x: 380, y: 230, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 540, y: 150, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 3. Merchant Dual Path: entrance left/right -> exits top AND opposite side
+    {
+        id: 'MERCHANT_DUAL',
+        type: 'MERCHANT',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => ['top', entrance === 'left' ? 'right' : 'left'],
+        buildObjects: () => [
+            // Charlie elevated on center platform
+            { x: 330, y: 240, width: 140, height: 18, type: 'PLATFORM' },
+            {
+                x: 380, y: 200, width: 40, height: 40,
+                type: 'NPC',
+                isCharlie: true,
+                dialogue: "Bawk bawk! Choose your path carefully! Get a card first!"
+            },
+            // Stepping platforms to side and top exits
+            { x: 120, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 560, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // --- STANDARD DUNGEON ROOM PUZZLE PIECES ---
+    // 1. Straight Horizontal Corridor (left <-> right)
+    {
+        id: 'DUNGEON_CORRIDOR',
+        type: 'STANDARD',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => [entrance === 'left' ? 'right' : 'left'],
+        buildObjects: () => [
+            { x: 120, y: 300, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 230, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 560, y: 300, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 2. High Bridge & Ledges (left/right -> opposite side)
+    {
+        id: 'DUNGEON_HIGH_BRIDGE',
+        type: 'STANDARD',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => [entrance === 'left' ? 'right' : 'left'],
+        buildObjects: () => [
+            { x: 80, y: 310, width: 100, height: 18, type: 'PLATFORM' },
+            { x: 240, y: 210, width: 320, height: 18, type: 'PLATFORM' },
+            { x: 620, y: 310, width: 100, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 3. Ascending Tower (left/right/bottom -> top exit)
+    {
+        id: 'DUNGEON_TOWER_UP',
+        type: 'STANDARD',
+        validEntrances: ['left', 'right', 'bottom'],
+        getExits: () => ['top'],
+        buildObjects: () => [
+            { x: 100, y: 320, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 570, y: 260, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 180, y: 190, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 450, y: 130, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 4. Descending Shaft (top/left/right -> bottom exit)
+    {
+        id: 'DUNGEON_SHAFT_DOWN',
+        type: 'STANDARD',
+        validEntrances: ['top', 'left', 'right'],
+        getExits: () => ['bottom'],
+        buildObjects: () => [
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 140, y: 150, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 540, y: 220, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 160, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 520, y: 310, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 5. Crossroads Hub (left/right -> opposite side + top)
+    {
+        id: 'DUNGEON_CROSSROADS',
+        type: 'STANDARD',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => [entrance === 'left' ? 'right' : 'left', 'top'],
+        buildObjects: () => [
+            { x: 100, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 330, y: 230, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 580, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 6. Vertical Chasm (top/bottom -> opposite vertical side)
+    {
+        id: 'DUNGEON_VERTICAL_CHASM',
+        type: 'STANDARD',
+        validEntrances: ['top', 'bottom'],
+        getExits: (entrance) => [entrance === 'top' ? 'bottom' : 'top'],
+        buildObjects: () => [
+            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 160, y: 150, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 520, y: 230, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 160, y: 310, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 520, y: 310, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // --- BOSS ARENA PUZZLE PIECE ---
+    {
+        id: 'BOSS_ARENA',
+        type: 'BOSS',
+        validEntrances: ['left', 'right'],
+        getExits: (entrance) => [entrance === 'left' ? 'right' : 'left'],
+        buildObjects: () => [
+            { x: 140, y: 270, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 520, y: 270, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 330, y: 170, width: 140, height: 18, type: 'PLATFORM' }
+        ]
+    }
+];
+
 function getOppositeDirection(dir) {
     if (dir === 'right') return 'left';
     if (dir === 'left') return 'right';
@@ -1164,21 +1346,29 @@ function positionPlayerAtEntrance(dir) {
     if (dir === 'left') {
         player.x = 35;
         player.y = 320;
+        player.velX = 220;
+        player.velY = -80;
     } else if (dir === 'right') {
         player.x = 735;
         player.y = 320;
+        player.velX = -220;
+        player.velY = -80;
     } else if (dir === 'bottom') {
         player.x = 385;
-        player.y = 320;
+        player.y = 330;
+        player.velY = -520;
+        player.velX = 0;
     } else if (dir === 'top') {
         player.x = 385;
-        player.y = 40;
+        player.y = 35;
+        player.velY = 320;
+        player.velX = 0;
     } else {
         player.x = 80;
         player.y = 320;
+        player.velX = 0;
+        player.velY = 0;
     }
-    player.velX = 0;
-    player.velY = 0;
 }
 
 function buildRoomBoundaryWalls() {
@@ -1224,6 +1414,14 @@ function buildRoomBoundaryWalls() {
 
 function triggerRoomTransition(exitDir, nextRoomIndex) {
     if (isTransitioningRoom || roomTransition.active) return;
+
+    // Check if exit door is locked
+    if (roomDoors[exitDir] && roomDoors[exitDir].isLocked) {
+        setShake(4, 0.1);
+        sfx.land();
+        return;
+    }
+
     isTransitioningRoom = true;
     roomTransition.active = true;
     roomTransition.phase = 'OUT';
@@ -1231,20 +1429,151 @@ function triggerRoomTransition(exitDir, nextRoomIndex) {
     roomTransition.nextRoomIndex = nextRoomIndex;
     roomTransition.exitDir = exitDir;
 
+    if (exitDir === 'bottom') {
+        player.velY = 400;
+    } else if (exitDir === 'top') {
+        player.velY = -500;
+    } else if (exitDir === 'left') {
+        player.velX = -300;
+    } else if (exitDir === 'right') {
+        player.velX = 300;
+    }
+
     sfx.portal();
     setShake(8, 0.15);
     spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#f1c40f', 30);
 }
 
+function spawnRoomEnemies(objects) {
+    enemies = [];
+    enemyProjectiles = [];
+
+    const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 80);
+    if (platforms.length === 0) return;
+
+    const count = Math.min(5, Math.max(2, Math.floor(1 + currentRoomIndex * 0.4 + Math.random() * 1.5)));
+    const enemyTypes = ['MELEE_CHASER', 'RANGED_TURRET', 'RUSHING_SKELETON', 'FLYING_BAT'];
+
+    for (let i = 0; i < count; i++) {
+        const plat = platforms[Math.floor(Math.random() * platforms.length)];
+        const type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+        let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
+        let spawnY = plat.y - 32;
+
+        if (type === 'MELEE_CHASER') {
+            enemies.push({
+                id: i,
+                type: 'MELEE_CHASER',
+                x: spawnX,
+                y: spawnY,
+                width: 28,
+                height: 28,
+                vx: 0,
+                vy: 0,
+                speed: 130 + Math.random() * 30,
+                health: 18 + currentRoomIndex * 3,
+                maxHealth: 18 + currentRoomIndex * 3,
+                color: '#2ecc71',
+                hitTimer: 0,
+                jumpTimer: 0
+            });
+        } else if (type === 'RANGED_TURRET') {
+            enemies.push({
+                id: i,
+                type: 'RANGED_TURRET',
+                x: spawnX,
+                y: spawnY - 4,
+                width: 32,
+                height: 32,
+                vx: 0,
+                vy: 0,
+                health: 22 + currentRoomIndex * 4,
+                maxHealth: 22 + currentRoomIndex * 4,
+                color: '#9b59b6',
+                shootTimer: 1.2 + Math.random() * 1.5,
+                hitTimer: 0
+            });
+        } else if (type === 'RUSHING_SKELETON') {
+            enemies.push({
+                id: i,
+                type: 'RUSHING_SKELETON',
+                x: spawnX,
+                y: spawnY,
+                width: 26,
+                height: 32,
+                vx: 0,
+                vy: 0,
+                speed: 180,
+                health: 15 + currentRoomIndex * 2,
+                maxHealth: 15 + currentRoomIndex * 2,
+                color: '#ecf0f1',
+                hitTimer: 0
+            });
+        } else if (type === 'FLYING_BAT') {
+            enemies.push({
+                id: i,
+                type: 'FLYING_BAT',
+                x: spawnX,
+                y: Math.max(50, spawnY - 60 - Math.random() * 60),
+                width: 24,
+                height: 20,
+                vx: 0,
+                vy: 0,
+                speed: 110 + Math.random() * 30,
+                health: 12 + currentRoomIndex * 2,
+                maxHealth: 12 + currentRoomIndex * 2,
+                color: '#e74c3c',
+                hitTimer: 0,
+                wingTimer: Math.random() * 10
+            });
+        }
+    }
+
+    if (enemies.length > 0) {
+        Object.keys(roomDoors).forEach(d => {
+            if (roomDoors[d].active && !roomDoors[d].isEntrance) {
+                roomDoors[d].isLocked = true;
+            }
+        });
+    }
+}
+
+function checkRoomCleared() {
+    if (currentRoomType === 'STANDARD' && enemies.length === 0) {
+        let wasLocked = false;
+        Object.keys(roomDoors).forEach(d => {
+            if (roomDoors[d].isLocked) {
+                roomDoors[d].isLocked = false;
+                wasLocked = true;
+            }
+        });
+
+        if (wasLocked) {
+            sfx.portal();
+            setShake(10, 0.25);
+            Object.keys(roomDoors).forEach(d => {
+                const door = roomDoors[d];
+                if (door.active && !door.isEntrance) {
+                    const rect = DOOR_RECTS[d];
+                    spawnParticles(rect.x + rect.width / 2, rect.y + rect.height / 2, '#2ecc71', 25);
+                }
+            });
+            roomTransition.bannerSubtext = "ROOM CLEARED - EXITS UNLOCKED! 🔓";
+        }
+    }
+}
+
 function loadRoom(roomIndex, cameFromDir = null) {
     currentRoomIndex = roomIndex;
-    boss = null; // Bosses temporarily commented out/disabled
+    boss = null;
+    enemies = [];
+    enemyProjectiles = [];
 
     roomDoors = {
-        left: { active: false, isEntrance: false },
-        right: { active: false, isEntrance: false },
-        top: { active: false, isEntrance: false },
-        bottom: { active: false, isEntrance: false }
+        left: { active: false, isEntrance: false, isLocked: false },
+        right: { active: false, isEntrance: false, isLocked: false },
+        top: { active: false, isEntrance: false, isLocked: false },
+        bottom: { active: false, isEntrance: false, isLocked: false }
     };
 
     worldObjects = [];
@@ -1256,9 +1585,15 @@ function loadRoom(roomIndex, cameFromDir = null) {
         entranceDoorDir = null;
         entranceClosed = true;
 
-        // Starter room has NO platforms inside, acts as temporary safe room with right exit
-        roomDoors.right.active = true;
-        roomDoors.right.isEntrance = false;
+        const piece = ROOM_PUZZLE_PIECES.find(p => p.id === 'STARTER_PIECE');
+        const exits = piece.getExits(null);
+        exits.forEach(d => {
+            roomDoors[d].active = true;
+            roomDoors[d].isEntrance = false;
+            roomDoors[d].isLocked = false;
+        });
+
+        worldObjects = piece.buildObjects(null);
 
         player.x = 80;
         player.y = 330;
@@ -1272,83 +1607,59 @@ function loadRoom(roomIndex, cameFromDir = null) {
         roomDoors[entranceDoorDir].active = true;
         roomDoors[entranceDoorDir].isEntrance = true;
 
-        // Goal/Exit door for room 10
-        const exitDir = (entranceDoorDir === 'left') ? 'right' : 'left';
-        roomDoors[exitDir].active = true;
+        const piece = ROOM_PUZZLE_PIECES.find(p => p.id === 'BOSS_ARENA');
+        const exits = piece.getExits(entranceDoorDir);
+        exits.forEach(d => {
+            roomDoors[d].active = true;
+            roomDoors[d].isEntrance = false;
+            roomDoors[d].isLocked = false;
+        });
 
-        worldObjects.push(
-            { x: 150, y: 280, width: 120, height: 18, type: 'PLATFORM' },
-            { x: 530, y: 280, width: 120, height: 18, type: 'PLATFORM' },
-            { x: 340, y: 190, width: 120, height: 18, type: 'PLATFORM' }
-        );
-
+        worldObjects = piece.buildObjects(entranceDoorDir);
         positionPlayerAtEntrance(entranceDoorDir);
     } else {
         // Rooms 2..9
         entranceDoorDir = getOppositeDirection(cameFromDir) || 'left';
         entranceClosed = false;
 
+        if (isInfiniteMode) {
+            if (Math.random() < 0.15) {
+                currentRoomType = 'MERCHANT';
+            } else {
+                currentRoomType = 'STANDARD';
+            }
+        } else {
+            if (!merchantSpawnedThisRun && (currentRoomIndex === 5 || (currentRoomIndex >= 3 && Math.random() < 0.35) || currentRoomIndex === 7)) {
+                currentRoomType = 'MERCHANT';
+                merchantSpawnedThisRun = true;
+            } else {
+                currentRoomType = 'STANDARD';
+            }
+        }
+
+        let matchingPieces = ROOM_PUZZLE_PIECES.filter(p => p.type === currentRoomType && p.validEntrances.includes(entranceDoorDir));
+
+        if (matchingPieces.length === 0) {
+            matchingPieces = ROOM_PUZZLE_PIECES.filter(p => p.type === currentRoomType);
+        }
+
+        const selectedPiece = matchingPieces[Math.floor(Math.random() * matchingPieces.length)];
+
         roomDoors[entranceDoorDir].active = true;
         roomDoors[entranceDoorDir].isEntrance = true;
 
-        // Merchant room options: e.g. Floor 4, Floor 7, or random 30% chance
-        if (currentRoomIndex === 4 || currentRoomIndex === 7 || (currentRoomIndex > 2 && Math.random() < 0.3)) {
-            currentRoomType = 'MERCHANT';
-        } else {
-            currentRoomType = 'STANDARD';
-        }
-
-        // Available directions for new exit doors (excluding entrance door)
-        const availableDirections = ['left', 'right', 'top', 'bottom'].filter(d => d !== entranceDoorDir);
-        // Up to 2 new exit doors open at a given time
-        const numExits = (availableDirections.length >= 2 && Math.random() < 0.5) ? 2 : 1;
-        const shuffled = [...availableDirections].sort(() => 0.5 - Math.random());
-        const selectedExits = shuffled.slice(0, numExits);
-
-        selectedExits.forEach(dir => {
-            roomDoors[dir].active = true;
-            roomDoors[dir].isEntrance = false;
+        const exitDirs = selectedPiece.getExits(entranceDoorDir);
+        exitDirs.forEach(d => {
+            roomDoors[d].active = true;
+            roomDoors[d].isEntrance = false;
+            roomDoors[d].isLocked = false;
         });
 
+        worldObjects = selectedPiece.buildObjects(entranceDoorDir);
         positionPlayerAtEntrance(entranceDoorDir);
 
-        if (currentRoomType === 'MERCHANT') {
-            // Charlie the Chicken Merchant NPC
-            worldObjects.push({
-                x: 380, y: 320, width: 40, height: 40,
-                type: 'NPC',
-                isCharlie: true,
-                dialogue: "Bawk bawk! I am Charlie the Chicken Merchant! Check out my fine card upgrades!"
-            });
-            worldObjects.push({ x: 330, y: 360, width: 140, height: 18, type: 'PLATFORM' });
-        }
-
-        // IF ceiling door 'top' is open or entrance, generate platforms leading up to it!
-        if (roomDoors.top.active) {
-            worldObjects.push(
-                { x: 120, y: 300, width: 100, height: 18, type: 'PLATFORM' },
-                { x: 250, y: 220, width: 100, height: 18, type: 'PLATFORM' },
-                { x: 350, y: 150, width: 100, height: 18, type: 'PLATFORM' },
-                { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' } // Direct jump platform under top exit
-            );
-        }
-
-        // IF floor door 'bottom' is open or entrance, generate platform ledges
-        if (roomDoors.bottom.active) {
-            worldObjects.push(
-                { x: 100, y: 260, width: 140, height: 18, type: 'PLATFORM' },
-                { x: 560, y: 260, width: 140, height: 18, type: 'PLATFORM' },
-                { x: 340, y: 350, width: 120, height: 18, type: 'PLATFORM' }
-            );
-        }
-
-        // Standard platforms for non-merchant rooms if few platforms exist
-        if (currentRoomType === 'STANDARD' && worldObjects.length <= 4) {
-            worldObjects.push(
-                { x: 160, y: 260, width: 120, height: 18, type: 'PLATFORM' },
-                { x: 520, y: 260, width: 120, height: 18, type: 'PLATFORM' },
-                { x: 340, y: 180, width: 120, height: 18, type: 'PLATFORM' }
-            );
+        if (currentRoomType === 'STANDARD') {
+            spawnRoomEnemies(worldObjects);
         }
     }
 
@@ -1439,6 +1750,9 @@ function initLevel() {
     xpOrbs = [];
     trails = [];
     explosions = [];
+    enemies = [];
+    enemyProjectiles = [];
+    merchantSpawnedThisRun = false;
     
     player.maxHealth = PLAYER_MAX_HEALTH_DEFAULT;
     player.health = player.maxHealth;
@@ -2411,6 +2725,161 @@ function setupTouchEvents() {
 setupTouchEvents();
 updateSettingsUI();
 
+function updateEnemies(dt) {
+    if (gameState !== 'PLAYING' || dialogueActive) return;
+
+    // Update enemy projectiles
+    enemyProjectiles = enemyProjectiles.filter(p => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+
+        // Platform collision
+        for (let i = 0; i < worldObjects.length; i++) {
+            const obj = worldObjects[i];
+            if (obj.type === 'PLATFORM' && p.x > obj.currentX && p.x < obj.currentX + obj.width &&
+                p.y > obj.currentY && p.y < obj.currentY + obj.height) {
+                spawnParticles(p.x, p.y, p.color || '#9b59b6', 5);
+                return false;
+            }
+        }
+
+        // Player collision
+        const dx = (player.x + player.width / 2) - p.x;
+        const dy = (player.y + player.height / 2) - p.y;
+        if (Math.hypot(dx, dy) < p.radius + player.width / 2) {
+            playerTakeDamage();
+            spawnParticles(p.x, p.y, '#ff4757', 10);
+            return false;
+        }
+
+        return p.life > 0;
+    });
+
+    // Update Enemies
+    enemies = enemies.filter(e => {
+        if (e.hitTimer > 0) e.hitTimer -= dt;
+
+        if (e.type === 'MELEE_CHASER') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+
+            e.onGround = false;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                            e.onGround = true;
+                        }
+                    }
+                }
+            });
+
+            const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+            e.vx = Math.sign(dx) * e.speed;
+            e.x += e.vx * dt;
+
+            if (e.onGround) {
+                if (e.jumpTimer > 0) e.jumpTimer -= dt;
+                const distY = player.y - e.y;
+                if (distY < -30 && Math.abs(dx) < 160 && e.jumpTimer <= 0) {
+                    e.vy = -380;
+                    e.onGround = false;
+                    e.jumpTimer = 1.0;
+                }
+            }
+        } else if (e.type === 'RANGED_TURRET') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                        }
+                    }
+                }
+            });
+
+            e.shootTimer -= dt;
+            if (e.shootTimer <= 0) {
+                e.shootTimer = 1.8 + Math.random() * 0.6;
+                const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+                const dy = (player.y + player.height / 2) - (e.y + e.height / 2);
+                const ang = Math.atan2(dy, dx);
+                enemyProjectiles.push({
+                    x: e.x + e.width / 2,
+                    y: e.y + e.height / 2,
+                    vx: Math.cos(ang) * 280,
+                    vy: Math.sin(ang) * 280,
+                    radius: 7,
+                    life: 4.0,
+                    color: '#9b59b6'
+                });
+                sfx.click();
+            }
+        } else if (e.type === 'RUSHING_SKELETON') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                        }
+                    }
+                }
+            });
+
+            const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+            const rushSpeed = Math.abs(dx) < 200 ? e.speed * 1.3 : e.speed * 0.6;
+            e.vx = Math.sign(dx) * rushSpeed;
+            e.x += e.vx * dt;
+        } else if (e.type === 'FLYING_BAT') {
+            e.wingTimer = (e.wingTimer || 0) + dt * 10;
+            const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+            const dy = (player.y + player.height / 2) - (e.y + e.height / 2);
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0) {
+                e.x += (dx / dist) * e.speed * dt;
+                e.y += (dy / dist) * e.speed * dt;
+            }
+        }
+
+        if (player.health > 0) {
+            const pdx = (player.x + player.width / 2) - (e.x + e.width / 2);
+            const pdy = (player.y + player.height / 2) - (e.y + e.height / 2);
+            if (Math.abs(pdx) < (player.width + e.width) / 2.2 && Math.abs(pdy) < (player.height + e.height) / 2.2) {
+                playerTakeDamage();
+            }
+        }
+
+        if (e.health <= 0) {
+            sfx.win();
+            spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 18);
+            for (let i = 0; i < 3; i++) {
+                xpOrbs.push({
+                    x: e.x + e.width / 2,
+                    y: e.y + e.height / 2,
+                    vx: (Math.random() - 0.5) * 300,
+                    vy: -Math.random() * 200 - 100,
+                    value: 0.25,
+                    homingDelay: 0.4 + Math.random() * 0.4
+                });
+            }
+            return false;
+        }
+
+        return true;
+    });
+
+    checkRoomCleared();
+}
+
 // 6. GAME ENGINE
 function update(timestamp) {
     if (!lastTime) lastTime = timestamp;
@@ -2433,6 +2902,9 @@ function update(timestamp) {
 
     if (dt > 0.1) dt = 0.1;
     gameTime += dt * 2; 
+
+    // Update Room Enemies
+    updateEnemies(dt);
 
     // Achievement checks in loop
     if (playerMoveSpeed >= 800) unlockAchievement('SPEED_DEMON');
@@ -3360,6 +3832,25 @@ function update(timestamp) {
                 }
             }
         }
+
+        // Check collision with room enemies
+        for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            if (e.health <= 0) continue;
+            const edx = (e.x + e.width / 2) - p.x;
+            const edy = (e.y + e.height / 2) - p.y;
+            if (Math.hypot(edx, edy) < p.radius + e.width / 2) {
+                let dmg = player.damage * (p.damageScale || 1);
+                if (player.crit && Math.random() < player.crit) dmg *= 2.5;
+                e.health -= dmg;
+                e.hitTimer = 0.15;
+                spawnParticles(p.x, p.y, e.color, 8);
+                if (player.explosive) {
+                    explosions.push({ x: p.x, y: p.y, radius: 0, maxRadius: 60, life: 0.3, color: '#ff4757' });
+                }
+                return false;
+            }
+        }
         
         return p.life > 0 && p.x > -100 && p.x < canvas.width + 100 && p.y > -100 && p.y < canvas.height + 100;
     });
@@ -4073,6 +4564,24 @@ function drawDoors() {
                 ctx.moveTo(rect.x + rect.width, rect.y);
                 ctx.lineTo(rect.x, rect.y + rect.height);
                 ctx.stroke();
+            } else if (door.isLocked) {
+                // Locked EXIT door until room enemies cleared!
+                ctx.fillStyle = "rgba(231, 76, 60, 0.4)";
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = "#e74c3c";
+                ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+
+                ctx.strokeStyle = "#e74c3c";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+
+                ctx.fillStyle = "#ff4757";
+                ctx.font = "bold 11px monospace";
+                ctx.textAlign = "center";
+                if (dir === 'left') ctx.fillText("🔒 LOCKED", rect.x + 35, rect.y + 60);
+                else if (dir === 'right') ctx.fillText("🔒 LOCKED", rect.x - 20, rect.y + 60);
+                else if (dir === 'top') ctx.fillText("🔒 LOCKED", rect.x + 50, rect.y + 35);
+                else if (dir === 'bottom') ctx.fillText("🔒 LOCKED", rect.x + 50, rect.y - 12);
             } else {
                 // Active EXIT door: vibrant glowing doorway!
                 ctx.fillStyle = "rgba(241, 196, 15, 0.5)";
@@ -4869,6 +5378,97 @@ function draw() {
         ctx.globalAlpha = 1.0;
     }
 
+function drawRoomEnemies(ctx) {
+    if (gameState !== 'PLAYING') return;
+
+    // Draw enemy projectiles
+    enemyProjectiles.forEach(p => {
+        ctx.save();
+        ctx.fillStyle = p.color || '#9b59b6';
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = p.color || '#9b59b6';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // Draw room enemies
+    enemies.forEach(e => {
+        ctx.save();
+        ctx.translate(e.x + e.width / 2, e.y + e.height / 2);
+
+        if (e.hitTimer > 0) {
+            ctx.fillStyle = '#ffffff';
+        } else {
+            ctx.fillStyle = e.color;
+        }
+
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = e.color;
+
+        if (e.type === 'MELEE_CHASER') {
+            ctx.beginPath();
+            ctx.arc(0, -2, e.width / 2, Math.PI, 0, false);
+            ctx.lineTo(e.width / 2, e.height / 2);
+            ctx.lineTo(-e.width / 2, e.height / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(-5, -2, 3, 0, Math.PI * 2);
+            ctx.arc(5, -2, 3, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'RANGED_TURRET') {
+            ctx.beginPath();
+            ctx.moveTo(0, -e.height / 2);
+            ctx.lineTo(e.width / 2, 0);
+            ctx.lineTo(0, e.height / 2);
+            ctx.lineTo(-e.width / 2, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'RUSHING_SKELETON') {
+            ctx.fillRect(-e.width / 2, -e.height / 2, e.width, e.height);
+
+            ctx.fillStyle = '#000';
+            ctx.fillRect(-e.width / 3, -e.height / 3, 6, 6);
+            ctx.fillRect(e.width / 3 - 6, -e.height / 3, 6, 6);
+        } else if (e.type === 'FLYING_BAT') {
+            const wingY = Math.sin(e.wingTimer || 0) * 8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 10, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(-8, 0);
+            ctx.quadraticCurveTo(-18, -12 + wingY, -24, 0);
+            ctx.quadraticCurveTo(-14, 6, -8, 0);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(8, 0);
+            ctx.quadraticCurveTo(18, -12 + wingY, 24, 0);
+            ctx.quadraticCurveTo(14, 6, 8, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#ff4757';
+            ctx.beginPath();
+            ctx.arc(-3, -2, 2, 0, Math.PI * 2);
+            ctx.arc(3, -2, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    });
+}
+
+    drawRoomEnemies(ctx);
     drawBossEntity(boss);
 
     // Draw Seekers

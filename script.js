@@ -653,6 +653,7 @@ let entranceClosed = true;
 let isTransitioningRoom = false;
 let merchantShopActive = false;
 let merchantSpawnedThisRun = false;
+let playerCoins = 0;
 let enemies = [];
 let enemyProjectiles = [];
 
@@ -1261,18 +1262,47 @@ const ROOM_PUZZLE_PIECES = [
         ]
     },
 
-    // 3. Ascending Tower (left/right/bottom -> top exit)
+    // 3. Ascending Tower (left/right/bottom -> top or side exits)
     {
         id: 'DUNGEON_TOWER_UP',
         type: 'STANDARD',
         validEntrances: ['left', 'right', 'bottom'],
-        getExits: () => ['top'],
+        getExits: (entrance) => entrance === 'bottom' ? ['top', 'right', 'left'] : ['top'],
         buildObjects: () => [
-            { x: 100, y: 320, width: 130, height: 18, type: 'PLATFORM' },
-            { x: 570, y: 260, width: 130, height: 18, type: 'PLATFORM' },
-            { x: 180, y: 190, width: 130, height: 18, type: 'PLATFORM' },
-            { x: 450, y: 130, width: 120, height: 18, type: 'PLATFORM' },
-            { x: 340, y: 70, width: 120, height: 18, type: 'PLATFORM' }
+            { x: 100, y: 340, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 570, y: 285, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 180, y: 220, width: 130, height: 18, type: 'PLATFORM' },
+            { x: 450, y: 155, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 340, y: 95, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 4. Bottom Entrance - Horizontal Diversion (bottom entrance -> left or right exit)
+    {
+        id: 'DUNGEON_BOTTOM_SPLIT',
+        type: 'STANDARD',
+        validEntrances: ['bottom'],
+        getExits: () => ['left', 'right'],
+        buildObjects: () => [
+            { x: 340, y: 330, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 180, y: 260, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 480, y: 260, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 100, y: 180, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 580, y: 180, width: 120, height: 18, type: 'PLATFORM' }
+        ]
+    },
+
+    // 5. Bottom Entrance - Right Turn (bottom entrance -> right exit)
+    {
+        id: 'DUNGEON_BOTTOM_RIGHT',
+        type: 'STANDARD',
+        validEntrances: ['bottom'],
+        getExits: () => ['right'],
+        buildObjects: () => [
+            { x: 340, y: 330, width: 120, height: 18, type: 'PLATFORM' },
+            { x: 220, y: 260, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 420, y: 200, width: 140, height: 18, type: 'PLATFORM' },
+            { x: 600, y: 150, width: 120, height: 18, type: 'PLATFORM' }
         ]
     },
 
@@ -1629,7 +1659,14 @@ function loadRoom(roomIndex, cameFromDir = null) {
                 currentRoomType = 'STANDARD';
             }
         } else {
-            if (!merchantSpawnedThisRun && (currentRoomIndex === 5 || (currentRoomIndex >= 3 && Math.random() < 0.35) || currentRoomIndex === 7)) {
+            if (!merchantSpawnedThisRun && (currentRoomIndex === 5 || currentRoomIndex === 6)) {
+                if (currentRoomIndex === 6 || Math.random() < 0.85) {
+                    currentRoomType = 'MERCHANT';
+                    merchantSpawnedThisRun = true;
+                } else {
+                    currentRoomType = 'STANDARD';
+                }
+            } else if (!merchantSpawnedThisRun && currentRoomIndex >= 7) {
                 currentRoomType = 'MERCHANT';
                 merchantSpawnedThisRun = true;
             } else {
@@ -1656,6 +1693,19 @@ function loadRoom(roomIndex, cameFromDir = null) {
         });
 
         worldObjects = selectedPiece.buildObjects(entranceDoorDir);
+
+        if (player.hasBluePlatforms && worldObjects && worldObjects.length > 0) {
+            let eligible = worldObjects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && !o.isCharlie && !o.isBreakable);
+            if (eligible.length > 0) {
+                let count = Math.min(eligible.length, 1 + Math.floor(Math.random() * 2));
+                for (let i = 0; i < count; i++) {
+                    let idx = Math.floor(Math.random() * eligible.length);
+                    eligible[idx].isBlueBounce = true;
+                    eligible.splice(idx, 1);
+                }
+            }
+        }
+
         positionPlayerAtEntrance(entranceDoorDir);
 
         if (currentRoomType === 'STANDARD') {
@@ -1672,6 +1722,8 @@ function openMerchantShop() {
     gameState = 'MERCHANT_SHOP';
     const screen = document.getElementById('merchant-screen');
     const container = document.getElementById('merchant-card-selection');
+    const coinCountDisplay = document.getElementById('merchant-coin-count');
+    if (coinCountDisplay) coinCountDisplay.innerText = playerCoins;
     if (!screen || !container) return;
 
     container.innerHTML = '';
@@ -1686,42 +1738,56 @@ function openMerchantShop() {
     }
 
     choices.forEach(up => {
+        let price = 5;
+        if (up.rarity === 'RARE') price = 8;
+        else if (up.rarity === 'EPIC') price = 12;
+        else if (up.rarity === 'LEGENDARY') price = 18;
+
+        const canAfford = playerCoins >= price;
+
         const card = document.createElement('div');
         card.style.cssText = `
             background: rgba(30, 20, 10, 0.95);
-            border: 2px solid #f1c40f;
+            border: 2px solid ${canAfford ? '#f1c40f' : '#7f8c8d'};
             border-radius: 12px;
             padding: 15px;
             width: 200px;
             text-align: center;
-            box-shadow: 0 4px 15px rgba(241, 196, 15, 0.3);
+            box-shadow: 0 4px 15px ${canAfford ? 'rgba(241, 196, 15, 0.3)' : 'rgba(0, 0, 0, 0.5)'};
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             align-items: center;
             transition: transform 0.2s ease;
+            opacity: ${canAfford ? '1.0' : '0.75'};
         `;
-        card.onmouseover = () => card.style.transform = 'scale(1.05)';
-        card.onmouseout = () => card.style.transform = 'scale(1.0)';
+        if (canAfford) {
+            card.onmouseover = () => card.style.transform = 'scale(1.05)';
+            card.onmouseout = () => card.style.transform = 'scale(1.0)';
+        }
 
         card.innerHTML = `
             <div style="font-size: 11px; color: #f1c40f; font-weight: bold; margin-bottom: 5px;">${up.rarity || 'RARE'}</div>
             <h3 style="color: #fff; margin: 0 0 10px 0; font-size: 16px;">${up.title}</h3>
             <p style="color: #2ecc71; font-size: 12px; margin: 5px 0;">${up.buff}</p>
             ${up.defect ? `<p style="color: #e74c3c; font-size: 11px; margin: 5px 0;">${up.defect}</p>` : ''}
-            <button style="margin-top: 15px; background: #2ecc71; box-shadow: 0 4px #27ae60; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%;">
-                PURCHASE CARD
+            <button style="margin-top: 15px; background: ${canAfford ? '#2ecc71' : '#7f8c8d'}; box-shadow: 0 4px ${canAfford ? '#27ae60' : '#34495e'}; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: ${canAfford ? 'pointer' : 'not-allowed'}; font-weight: bold; width: 100%;">
+                ${canAfford ? `BUY FOR ${price} 🪙` : `NEED ${price} 🪙`}
             </button>
         `;
 
         const buyBtn = card.querySelector('button');
-        buyBtn.onclick = () => {
-            up.run();
-            player.upgrades[up.id] = (player.upgrades[up.id] || 0) + 1;
-            sfx.win();
-            spawnParticles(player.x + player.width/2, player.y + player.height/2, '#2ecc71', 20);
-            closeMerchantShop();
-        };
+        if (canAfford) {
+            buyBtn.onclick = () => {
+                playerCoins -= price;
+                up.run();
+                player.upgrades[up.id] = (player.upgrades[up.id] || 0) + 1;
+                sfx.win();
+                spawnParticles(player.x + player.width/2, player.y + player.height/2, '#2ecc71', 20);
+                updateHealthUI();
+                openMerchantShop(); // Refresh shop display
+            };
+        }
 
         container.appendChild(card);
     });
@@ -1753,6 +1819,8 @@ function initLevel() {
     enemies = [];
     enemyProjectiles = [];
     merchantSpawnedThisRun = false;
+    playerCoins = 0;
+    player.hasBluePlatforms = false;
     
     player.maxHealth = PLAYER_MAX_HEALTH_DEFAULT;
     player.health = player.maxHealth;
@@ -1939,24 +2007,10 @@ function updateHealthUI() {
         }
     }
     
-    // XP UI update
-    const xpContainer = document.getElementById('xp-container');
-    const xpBar = document.getElementById('xp-bar');
-    const xpLevel = document.getElementById('xp-level');
-    
-    if (xpContainer && xpBar && xpLevel) {
-        if (gameState === 'PLAYING') {
-            xpContainer.style.display = 'block';
-            xpLevel.innerText = currentLevel;
-            let reqXP = Math.floor(1.8 * Math.pow(currentLevel, 2));
-            let prevReqXP = currentLevel > 1 ? Math.floor(1.8 * Math.pow(currentLevel - 1, 2)) : 0;
-            let currentLevelProgress = currentXP - prevReqXP;
-            let currentLevelReq = reqXP - prevReqXP;
-            let xpPercent = Math.min(100, (currentLevelProgress / currentLevelReq) * 100);
-            xpBar.style.width = Math.max(0, xpPercent) + '%';
-        } else {
-            xpContainer.style.display = 'none';
-        }
+    // Coin Counter UI update
+    const coinCounter = document.getElementById('coin-counter');
+    if (coinCounter) {
+        coinCounter.innerText = playerCoins;
     }
 }
 
@@ -2053,6 +2107,7 @@ const UPGRADES = [
     { id: 'REACTIVE_ARMOR', title: 'Reactive Core', rarity: 'RARE', buff: 'Revenge Nova', defect: 'Move speed -5%', run: () => { player.reactiveArmor++; playerMoveSpeed *= 0.95; } },
     { id: 'LAST_STAND', title: 'Final Protocol', rarity: 'LEGENDARY', buff: 'Invuln on Death', defect: 'Max HP -4', run: () => { player.lastStandUsed = false; player.maxHealth = Math.max(1, player.maxHealth - 4); player.health = Math.min(player.health, player.maxHealth); updateHealthUI(); } },
     { id: 'TITAN_PLATE', title: 'Titan Plate', rarity: 'RARE', buff: 'Max HP +5', defect: 'Move speed -25%', run: () => { player.maxHealth += 5; player.health += 5; playerMoveSpeed *= 0.75; updateHealthUI(); } },
+    { id: 'BLUE_PLATFORMS', title: 'Blue Energy Ledges', rarity: 'RARE', buff: 'High-Bounce Blue Ledges appear in rooms', defect: 'None', run: () => { player.hasBluePlatforms = true; } },
     { id: 'SHARP_SHOOTER', title: 'Sharp Shooter', rarity: 'RARE', weapon: 'GUN', buff: 'Dist DMG +50%', defect: 'Bullet size -40%', run: () => { player.sharpShooter = true; player.bulletSize *= 0.6; } },
     { id: 'SNIPER_ROUND', title: 'Sniper Core', rarity: 'EPIC', weapon: 'GUN', buff: '+Pierce & Spd', defect: 'Fire rate -30%', run: () => { player.pierce = (player.pierce || 0) + 1; PLAYER_BULLET_SPEED *= 1.5; player.damage += 10; PLAYER_FIRE_RATE *= 1.3; } },
     { id: 'SCATTERGUN', title: 'Scatter Core', rarity: 'EPIC', weapon: 'GUN', buff: '+3 Bullets', defect: 'Damage -60%', run: () => { player.multishot += 3; player.damage = Math.max(1, player.damage * 0.4); } },
@@ -2565,6 +2620,53 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
     if (e.code === controls.interact) isShootKeyDown = false;
+});
+
+function handleMobileInteract() {
+    if (dialogueActive) {
+        closeDialogue();
+    } else if (currentInteractable) {
+        if (currentInteractable.type === 'NPC') {
+            if (currentInteractable.isCharlie) {
+                openMerchantShop();
+            } else {
+                openDialogue(currentInteractable.dialogue || "Hello there!");
+            }
+        } else if (currentInteractable.type === 'LEVER' || currentInteractable.type === 'BUTTON') {
+            toggleChannel(currentInteractable.channel);
+        }
+    }
+}
+window.handleMobileInteract = handleMobileInteract;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const mobileBtn = document.getElementById('mobile-interact-btn');
+    const prompt = document.getElementById('interaction-prompt');
+    
+    if (mobileBtn) {
+        mobileBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleMobileInteract();
+        });
+        mobileBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleMobileInteract();
+        });
+    }
+    if (prompt) {
+        prompt.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleMobileInteract();
+        });
+        prompt.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleMobileInteract();
+        });
+    }
 });
 
 // Touch & Joystick Listeners
@@ -3910,18 +4012,12 @@ function update(timestamp) {
             const dist = Math.sqrt(dx*dx + dy*dy);
             
             if (dist < player.radius + 15) {
-                // Collect
-                const xpGain = orb.value * (player.xpMultiplier || 1.0);
-                
-                if (boss && boss.health > 0 && boss.state !== 'DYING') {
-                    bufferedXP += xpGain;
-                } else {
-                    currentXP += xpGain;
-                    checkLevelUp();
-                }
-                
-                sfx.land(); // Tiny tick sound? Land works well enough
-                updateHealthUI(); // Update the XP UI as well!
+                // Collect Coin
+                const coinGain = Math.max(1, Math.round((orb.value || 1) * 2));
+                playerCoins += coinGain;
+                sfx.click();
+                spawnParticles(orb.x, orb.y, '#f1c40f', 6);
+                updateHealthUI();
                 return false;
             }
             
@@ -4191,6 +4287,14 @@ function update(timestamp) {
             }
         });
 
+        const mobileBtn = document.getElementById('mobile-interact-btn');
+        if (dialogueActive) {
+            if (mobileBtn) {
+                mobileBtn.style.display = 'block';
+                mobileBtn.innerText = '❌ CLOSE';
+            }
+        }
+
         if (interactionCandidate) {
             currentInteractable = interactionCandidate.obj;
             prompt.style.display = 'block';
@@ -4201,8 +4305,16 @@ function update(timestamp) {
             prompt.style.left = (currentInteractable.currentX + currentInteractable.width / 2) + 'px';
             prompt.style.top = (currentInteractable.currentY - 30) + 'px';
             prompt.style.maxWidth = '200px';
+
+            if (mobileBtn) {
+                mobileBtn.style.display = 'block';
+                if (currentInteractable.isCharlie) mobileBtn.innerText = '🐔 CHARLIE';
+                else if (currentInteractable.type === 'NPC') mobileBtn.innerText = '💬 TALK';
+                else mobileBtn.innerText = '⚙️ USE';
+            }
         } else {
             currentInteractable = null;
+            if (mobileBtn && !dialogueActive) mobileBtn.style.display = 'none';
         }
     }
 
@@ -4277,15 +4389,22 @@ function update(timestamp) {
                 player.y < physY + obj.height && player.y + player.height > physY) {
                 if (obj.type === 'PLATFORM') {
                     if (player.velY >= 0 && (player.y + player.height) - (player.velY * dt) <= physY + 10) { 
-                        if (player.jumping) {
-                            spawnParticles(player.x + player.width/2, physY, '#fff', 5);
-                            sfx.land();
+                        if (obj.isBlueBounce) {
+                            player.velY = -Math.abs(jumpForce * 1.35);
+                            player.jumping = true;
+                            sfx.jump();
+                            spawnParticles(player.x + player.width/2, physY, '#00d2ff', 12);
+                        } else {
+                            if (player.jumping) {
+                                spawnParticles(player.x + player.width/2, physY, '#fff', 5);
+                                sfx.land();
+                            }
+                            player.jumping = false;
+                            player.coyoteCounter = coyoteTime;
+                            player.velY = 0;
+                            player.y = physY - player.height;
+                            if (obj.isMoving) player.y += (obj.currentY - obj.oldY);
                         }
-                        player.jumping = false;
-                        player.coyoteCounter = coyoteTime;
-                        player.velY = 0;
-                        player.y = physY - player.height;
-                        if (obj.isMoving) player.y += (obj.currentY - obj.oldY);
                     } 
                     else if (player.velY < 0 && player.y - (player.velY * dt) >= physY + obj.height - 10) {
                         player.velY = 0;
@@ -4677,17 +4796,19 @@ function draw() {
     });
     ctx.globalAlpha = 1;
 
-    // Draw XP Orbs
+    // Draw Coins
     xpOrbs.forEach(orb => {
-        ctx.fillStyle = orb.value >= 1 ? '#00FF00' : '#80FF80'; // Minecraft EXP green
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = '#00FF00';
+        ctx.fillStyle = '#f1c40f'; // Golden coin
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#f39c12';
         ctx.beginPath();
-        // Little wobbling diamonds/circles
-        let renderRad = orb.value >= 1 ? 5 : 3;
-        renderRad += Math.sin(gameTime * 20 + orb.x) * 1;
+        let renderRad = orb.value >= 1 ? 6 : 4;
+        renderRad += Math.sin(gameTime * 15 + orb.x) * 1;
         ctx.arc(orb.x, orb.y, renderRad, 0, Math.PI*2);
         ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
     });
     ctx.shadowBlur = 0;
     
@@ -4700,11 +4821,17 @@ function draw() {
         let glow = false;
         
         if (obj.type === 'PLATFORM') {
-            color = obj.isBreakable ? (obj.health < 3 ? '#e74c3c' : '#3498db') : '#2f3542';
-            ctx.strokeStyle = '#3f4552';
-            if (obj.isBreakable) {
+            if (obj.isBlueBounce) {
+                color = '#00d2ff';
+                ctx.strokeStyle = '#00f0ff';
                 glow = true;
-                ctx.strokeStyle = '#fff';
+            } else {
+                color = obj.isBreakable ? (obj.health < 3 ? '#e74c3c' : '#3498db') : '#2f3542';
+                ctx.strokeStyle = '#3f4552';
+                if (obj.isBreakable) {
+                    glow = true;
+                    ctx.strokeStyle = '#fff';
+                }
             }
             ctx.lineWidth = 1;
         }

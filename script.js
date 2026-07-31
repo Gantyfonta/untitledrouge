@@ -224,7 +224,7 @@ let randomPlatformTimer = 0;
 
 // --- BOSS FIGHT CONSTANTS ---
 const PLAYER_MAX_HEALTH_DEFAULT = 10;
-const BOSS_MAX_HEALTH = 1250; // Increased difficulty from 750 (originally 1000)
+const BOSS_MAX_HEALTH = 350; // Nerfed boss health for balanced and fast-paced gameplay
 let PLAYER_BULLET_SPEED = 800;
 const INVULN_DURATION = 0.8; // Reduced invuln window from 1.2 for more challenge
 const BOSS_HIT_RESONANCE = 0.2; // Slightly lower resonance for bullets
@@ -1406,7 +1406,7 @@ function buildRoomBoundaryWalls() {
     worldObjects = worldObjects.filter(o => !o.isBoundary);
 
     // Left Wall (x: 0, w: 20)
-    const leftOpen = roomDoors.left.active && (!roomDoors.left.isEntrance || !entranceClosed);
+    const leftOpen = roomDoors.left.active && (!roomDoors.left.isEntrance || !entranceClosed) && !roomDoors.left.isLocked;
     if (leftOpen) {
         worldObjects.push({ x: 0, y: 0, width: 20, height: 260, type: 'PLATFORM', isBoundary: true });
         worldObjects.push({ x: 0, y: 380, width: 20, height: 20, type: 'PLATFORM', isBoundary: true });
@@ -1415,7 +1415,7 @@ function buildRoomBoundaryWalls() {
     }
 
     // Right Wall (x: 780, w: 20)
-    const rightOpen = roomDoors.right.active && (!roomDoors.right.isEntrance || !entranceClosed);
+    const rightOpen = roomDoors.right.active && (!roomDoors.right.isEntrance || !entranceClosed) && !roomDoors.right.isLocked;
     if (rightOpen) {
         worldObjects.push({ x: 780, y: 0, width: 20, height: 260, type: 'PLATFORM', isBoundary: true });
         worldObjects.push({ x: 780, y: 380, width: 20, height: 20, type: 'PLATFORM', isBoundary: true });
@@ -1424,7 +1424,7 @@ function buildRoomBoundaryWalls() {
     }
 
     // Top Wall / Ceiling (y: 0, h: 20)
-    const topOpen = roomDoors.top.active && (!roomDoors.top.isEntrance || !entranceClosed);
+    const topOpen = roomDoors.top.active && (!roomDoors.top.isEntrance || !entranceClosed) && !roomDoors.top.isLocked;
     if (topOpen) {
         worldObjects.push({ x: 0, y: 0, width: 350, height: 20, type: 'PLATFORM', isBoundary: true });
         worldObjects.push({ x: 450, y: 0, width: 350, height: 20, type: 'PLATFORM', isBoundary: true });
@@ -1433,7 +1433,7 @@ function buildRoomBoundaryWalls() {
     }
 
     // Bottom Wall / Floor (y: 380, h: 20)
-    const bottomOpen = roomDoors.bottom.active && (!roomDoors.bottom.isEntrance || !entranceClosed);
+    const bottomOpen = roomDoors.bottom.active && (!roomDoors.bottom.isEntrance || !entranceClosed) && !roomDoors.bottom.isLocked;
     if (bottomOpen) {
         worldObjects.push({ x: 0, y: 380, width: 350, height: 20, type: 'PLATFORM', isBoundary: true });
         worldObjects.push({ x: 450, y: 380, width: 350, height: 20, type: 'PLATFORM', isBoundary: true });
@@ -1445,11 +1445,13 @@ function buildRoomBoundaryWalls() {
 function triggerRoomTransition(exitDir, nextRoomIndex) {
     if (isTransitioningRoom || roomTransition.active) return;
 
-    // Check if exit door is locked
-    if (roomDoors[exitDir] && roomDoors[exitDir].isLocked) {
-        setShake(4, 0.1);
-        sfx.land();
-        return;
+    // Check if exit door is locked or closed entrance
+    if (roomDoors[exitDir]) {
+        if (roomDoors[exitDir].isLocked || (roomDoors[exitDir].isEntrance && entranceClosed)) {
+            setShake(4, 0.1);
+            sfx.land();
+            return;
+        }
     }
 
     isTransitioningRoom = true;
@@ -1565,6 +1567,7 @@ function spawnRoomEnemies(objects) {
                 roomDoors[d].isLocked = true;
             }
         });
+        buildRoomBoundaryWalls();
     }
 }
 
@@ -1581,6 +1584,7 @@ function checkRoomCleared() {
         if (wasLocked) {
             sfx.portal();
             setShake(10, 0.25);
+            buildRoomBoundaryWalls();
             Object.keys(roomDoors).forEach(d => {
                 const door = roomDoors[d];
                 if (door.active && !door.isEntrance) {
@@ -1591,6 +1595,29 @@ function checkRoomCleared() {
             roomTransition.bannerSubtext = "ROOM CLEARED - EXITS UNLOCKED! 🔓";
         }
     }
+}
+
+let currentMerchantItems = null;
+
+function generateMerchantItems() {
+    const pool = [...ALL_UPGRADES];
+    const choices = [];
+    for (let i = 0; i < 3 && pool.length > 0; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        const up = pool[idx];
+        let price = 5;
+        if (up.rarity === 'RARE') price = 8;
+        else if (up.rarity === 'EPIC') price = 12;
+        else if (up.rarity === 'LEGENDARY') price = 18;
+        
+        choices.push({
+            upgrade: up,
+            price: price,
+            purchased: false
+        });
+        pool.splice(idx, 1);
+    }
+    return choices;
 }
 
 function loadRoom(roomIndex, cameFromDir = null) {
@@ -1642,11 +1669,14 @@ function loadRoom(roomIndex, cameFromDir = null) {
         exits.forEach(d => {
             roomDoors[d].active = true;
             roomDoors[d].isEntrance = false;
-            roomDoors[d].isLocked = false;
+            roomDoors[d].isLocked = true;
         });
 
         worldObjects = piece.buildObjects(entranceDoorDir);
         positionPlayerAtEntrance(entranceDoorDir);
+
+        // Spawn Boss in Boss Room!
+        boss = createBoss(Math.min(rushIndex, BOSS_DATA.length - 1));
     } else {
         // Rooms 2..9
         entranceDoorDir = getOppositeDirection(cameFromDir) || 'left';
@@ -1672,6 +1702,10 @@ function loadRoom(roomIndex, cameFromDir = null) {
             } else {
                 currentRoomType = 'STANDARD';
             }
+        }
+
+        if (currentRoomType === 'MERCHANT') {
+            currentMerchantItems = generateMerchantItems();
         }
 
         let matchingPieces = ROOM_PUZZLE_PIECES.filter(p => p.type === currentRoomType && p.validEntrances.includes(entranceDoorDir));
@@ -1726,44 +1760,44 @@ function openMerchantShop() {
     if (coinCountDisplay) coinCountDisplay.innerText = playerCoins;
     if (!screen || !container) return;
 
-    container.innerHTML = '';
-    
-    // Pick 3 random cards from ALL_UPGRADES
-    const pool = [...ALL_UPGRADES];
-    const choices = [];
-    for (let i = 0; i < 3 && pool.length > 0; i++) {
-        const idx = Math.floor(Math.random() * pool.length);
-        choices.push(pool[idx]);
-        pool.splice(idx, 1);
+    if (!currentMerchantItems || currentMerchantItems.length === 0) {
+        currentMerchantItems = generateMerchantItems();
     }
 
-    choices.forEach(up => {
-        let price = 5;
-        if (up.rarity === 'RARE') price = 8;
-        else if (up.rarity === 'EPIC') price = 12;
-        else if (up.rarity === 'LEGENDARY') price = 18;
+    container.innerHTML = '';
 
-        const canAfford = playerCoins >= price;
+    currentMerchantItems.forEach(item => {
+        const up = item.upgrade;
+        const price = item.price;
+        const purchased = item.purchased;
+        const canAfford = playerCoins >= price && !purchased;
 
         const card = document.createElement('div');
         card.style.cssText = `
             background: rgba(30, 20, 10, 0.95);
-            border: 2px solid ${canAfford ? '#f1c40f' : '#7f8c8d'};
+            border: 2px solid ${purchased ? '#555' : (canAfford ? '#f1c40f' : '#7f8c8d')};
             border-radius: 12px;
             padding: 15px;
             width: 200px;
             text-align: center;
-            box-shadow: 0 4px 15px ${canAfford ? 'rgba(241, 196, 15, 0.3)' : 'rgba(0, 0, 0, 0.5)'};
+            box-shadow: 0 4px 15px ${purchased ? 'none' : (canAfford ? 'rgba(241, 196, 15, 0.3)' : 'rgba(0, 0, 0, 0.5)')};
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             align-items: center;
             transition: transform 0.2s ease;
-            opacity: ${canAfford ? '1.0' : '0.75'};
+            opacity: ${purchased ? '0.5' : (canAfford ? '1.0' : '0.75')};
         `;
-        if (canAfford) {
+        if (canAfford && !purchased) {
             card.onmouseover = () => card.style.transform = 'scale(1.05)';
             card.onmouseout = () => card.style.transform = 'scale(1.0)';
+        }
+
+        let buttonText = `BUY FOR ${price} 🪙`;
+        if (purchased) {
+            buttonText = `SOLD OUT ❌`;
+        } else if (!canAfford) {
+            buttonText = `NEED ${price} 🪙`;
         }
 
         card.innerHTML = `
@@ -1771,21 +1805,22 @@ function openMerchantShop() {
             <h3 style="color: #fff; margin: 0 0 10px 0; font-size: 16px;">${up.title}</h3>
             <p style="color: #2ecc71; font-size: 12px; margin: 5px 0;">${up.buff}</p>
             ${up.defect ? `<p style="color: #e74c3c; font-size: 11px; margin: 5px 0;">${up.defect}</p>` : ''}
-            <button style="margin-top: 15px; background: ${canAfford ? '#2ecc71' : '#7f8c8d'}; box-shadow: 0 4px ${canAfford ? '#27ae60' : '#34495e'}; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: ${canAfford ? 'pointer' : 'not-allowed'}; font-weight: bold; width: 100%;">
-                ${canAfford ? `BUY FOR ${price} 🪙` : `NEED ${price} 🪙`}
+            <button style="margin-top: 15px; background: ${purchased ? '#555' : (canAfford ? '#2ecc71' : '#7f8c8d')}; box-shadow: 0 4px ${purchased ? '#333' : (canAfford ? '#27ae60' : '#34495e')}; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: ${canAfford && !purchased ? 'pointer' : 'not-allowed'}; font-weight: bold; width: 100%;" ${purchased ? 'disabled' : ''}>
+                ${buttonText}
             </button>
         `;
 
         const buyBtn = card.querySelector('button');
-        if (canAfford) {
+        if (canAfford && !purchased) {
             buyBtn.onclick = () => {
                 playerCoins -= price;
+                item.purchased = true;
                 up.run();
                 player.upgrades[up.id] = (player.upgrades[up.id] || 0) + 1;
                 sfx.win();
                 spawnParticles(player.x + player.width/2, player.y + player.height/2, '#2ecc71', 20);
                 updateHealthUI();
-                openMerchantShop(); // Refresh shop display
+                openMerchantShop(); // Refresh shop display with item marked as SOLD OUT
             };
         }
 
@@ -2296,7 +2331,7 @@ function spawnNextBoss() {
 
 function bossTakeDamage(target, amount = player.damage) {
     if (!target || target.state === 'DYING' || target.health <= 0) return;
-    amount *= 0.4; // Reduced player damage scaling for more challenge (from 0.5)
+    amount *= 0.85; // Balanced player damage scaling
     
     if (amount >= 100) unlockAchievement('LUCKY_CRIT');
 
@@ -2769,7 +2804,9 @@ function setupTouchEvents() {
     };
 
     const onTouchMove = (e) => {
-        e.preventDefault();
+        if (leftStickData.active || rightStickData.active) {
+            e.preventDefault();
+        }
         for (let i = 0; i < e.touches.length; i++) {
             const touch = e.touches[i];
             if (leftStickData.active && touch.identifier === leftStickData.touchId) {
@@ -2950,6 +2987,26 @@ function updateEnemies(dt) {
                 e.x += (dx / dist) * e.speed * dt;
                 e.y += (dy / dist) * e.speed * dt;
             }
+        }
+
+        if (e.y > canvas.height + 10 || e.x < -60 || e.x > canvas.width + 60 || e.y < -60) {
+            // Respawn enemy on a valid platform instead of deleting it
+            const platforms = worldObjects.filter(o => o.type === 'PLATFORM' && !o.isBoundary);
+            if (platforms.length > 0) {
+                const plat = platforms[Math.floor(Math.random() * platforms.length)];
+                e.x = plat.currentX + plat.width / 2 - e.width / 2;
+                e.y = plat.currentY - e.height - 10;
+                e.vx = 0;
+                e.vy = 0;
+            } else {
+                e.x = 400;
+                e.y = 100;
+                e.vx = 0;
+                e.vy = 0;
+            }
+            sfx.land();
+            spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 12);
+            return true; // Keep enemy alive!
         }
 
         if (player.health > 0) {
@@ -3741,6 +3798,25 @@ function update(timestamp) {
             p.y += p.vy * dt;
             p.timer -= dt;
 
+            // Direct impact trigger
+            if (p.timer > 0) {
+                if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                    if (Math.hypot((boss.x + boss.width/2) - p.x, (boss.y + boss.height/2) - p.y) < p.radius + boss.width/2) p.timer = 0;
+                }
+                for (let i = 0; i < enemies.length; i++) {
+                    const e = enemies[i];
+                    if (e.health > 0 && Math.hypot((e.x + e.width/2) - p.x, (e.y + e.height/2) - p.y) < p.radius + e.width/2) {
+                        p.timer = 0;
+                        break;
+                    }
+                }
+                if (boss && boss.minions) {
+                    boss.minions.forEach(m => {
+                        if (m.health > 0 && Math.hypot((m.x + m.width/2) - p.x, (m.y + m.height/2) - p.y) < p.radius + m.width/2) p.timer = 0;
+                    });
+                }
+            }
+
             // Simple bounce
             if (p.y > canvas.height - 20) {
                 if (p.bounces > 0) {
@@ -3761,13 +3837,46 @@ function update(timestamp) {
                 setShake(10, 0.2);
                 sfx.land();
                 spawnParticles(p.x, p.y, '#f39c12', 30);
+                const gRad = (player.grenadeRadius || 100);
+                const gDmg = player.damage * 1.5;
+
+                // Boss hit
                 if (boss && boss.health > 0) {
                     const bdx = (boss.x + boss.width/2) - p.x;
                     const bdy = (boss.y + boss.height/2) - p.y;
-                    if (Math.sqrt(bdx*bdx + bdy*bdy) < (player.grenadeRadius || 100) + boss.width/2) {
-                        bossTakeDamage(boss, player.damage);
+                    if (Math.hypot(bdx, bdy) < gRad + boss.width/2) {
+                        bossTakeDamage(boss, gDmg);
                     }
                 }
+
+                // Room enemies hit
+                enemies.forEach(e => {
+                    if (e.health > 0) {
+                        const edx = (e.x + e.width/2) - p.x;
+                        const edy = (e.y + e.height/2) - p.y;
+                        if (Math.hypot(edx, edy) < gRad + e.width/2) {
+                            e.health -= gDmg;
+                            e.hitTimer = 0.2;
+                            spawnParticles(e.x + e.width/2, e.y + e.height/2, e.color, 10);
+                        }
+                    }
+                });
+
+                // Minions hit
+                if (boss && boss.minions) {
+                    boss.minions.forEach(m => {
+                        if (m.health > 0) {
+                            const mdx = (m.x + m.width/2) - p.x;
+                            const mdy = (m.y + m.height/2) - p.y;
+                            if (Math.hypot(mdx, mdy) < gRad + m.width/2) {
+                                m.health -= gDmg;
+                                m.hitResonance = 0.2;
+                                spawnParticles(m.x + m.width/2, m.y + m.height/2, m.color, 10);
+                            }
+                        }
+                    });
+                }
+
                 if (player.grenadeFrags > 0) {
                     for(let i=0; i<player.grenadeFrags; i++) {
                         const ang = (i/player.grenadeFrags) * Math.PI * 2;
@@ -3801,17 +3910,54 @@ function update(timestamp) {
             // Damage timer to avoid everyframe hit
             if (p.damageTimer > 0) p.damageTimer -= dt;
             
-            // Collision with boss
-            if (boss && boss.health > 0 && boss.state !== 'DYING' && p.damageTimer <= 0) {
-                 const bdx = (boss.x + boss.width/2) - p.x;
-                 const bdy = (boss.y + boss.height/2) - p.y;
-                 if (Math.sqrt(bdx*bdx + bdy*bdy) < p.radius + boss.width/2) {
-                     bossTakeDamage(boss, player.damage);
-                     p.damageTimer = 0.15;
-                     if (player.boomerangFrost) {
-                         boss.slowTimer = Math.max(boss.slowTimer || 0, player.boomerangFrost);
+            if (p.damageTimer <= 0) {
+                const bDmg = player.damage * 1.2;
+                let hitTarget = false;
+
+                // Collision with boss
+                if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                     const bdx = (boss.x + boss.width/2) - p.x;
+                     const bdy = (boss.y + boss.height/2) - p.y;
+                     if (Math.hypot(bdx, bdy) < p.radius + boss.width/2) {
+                         bossTakeDamage(boss, bDmg);
+                         hitTarget = true;
+                         if (player.boomerangFrost) {
+                             boss.slowTimer = Math.max(boss.slowTimer || 0, player.boomerangFrost);
+                         }
                      }
-                 }
+                }
+
+                // Collision with room enemies
+                enemies.forEach(e => {
+                    if (e.health > 0) {
+                        const edx = (e.x + e.width/2) - p.x;
+                        const edy = (e.y + e.height/2) - p.y;
+                        if (Math.hypot(edx, edy) < p.radius + e.width/2) {
+                            e.health -= bDmg;
+                            e.hitTimer = 0.15;
+                            hitTarget = true;
+                            spawnParticles(p.x, p.y, e.color, 8);
+                        }
+                    }
+                });
+
+                // Collision with minions
+                if (boss && boss.minions) {
+                    boss.minions.forEach(m => {
+                        if (m.health > 0) {
+                            const mdx = (m.x + m.width/2) - p.x;
+                            const mdy = (m.y + m.height/2) - p.y;
+                            if (Math.hypot(mdx, mdy) < p.radius + m.width/2) {
+                                m.health -= bDmg;
+                                m.hitResonance = 0.2;
+                                hitTarget = true;
+                                spawnParticles(p.x, p.y, m.color, 8);
+                            }
+                        }
+                    });
+                }
+
+                if (hitTarget) p.damageTimer = 0.15;
             }
             return true;
         }
@@ -3834,14 +3980,28 @@ function update(timestamp) {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
 
-            // Collision
+            // Collision with boss
             if (boss && boss.health > 0 && boss.state !== 'DYING') {
                 const bdx = (boss.x + boss.width/2) - p.x;
                 const bdy = (boss.y + boss.height/2) - p.y;
-                if (Math.sqrt(bdx*bdx + bdy*bdy) < p.radius + boss.width/2) {
+                if (Math.hypot(bdx, bdy) < p.radius + boss.width/2) {
                     bossTakeDamage(boss, player.damage * 0.8);
                     spawnParticles(p.x, p.y, '#ff00ff', 10);
-                    return false; // Arcane orbs disappear on hit usually or pierce? Disappear for balance.
+                    return false;
+                }
+            }
+            // Collision with room enemies
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                if (e.health > 0) {
+                    const edx = (e.x + e.width/2) - p.x;
+                    const edy = (e.y + e.height/2) - p.y;
+                    if (Math.hypot(edx, edy) < p.radius + e.width/2) {
+                        e.health -= player.damage * 0.8;
+                        e.hitTimer = 0.15;
+                        spawnParticles(p.x, p.y, '#ff00ff', 10);
+                        return false;
+                    }
                 }
             }
             return p.life > 0;
@@ -4157,6 +4317,54 @@ function update(timestamp) {
                     }
                 }
             }
+        }
+
+        // Sword Collision with Room Enemies
+        enemies.forEach(e => {
+            if (e.health <= 0 || e.hitTimer > 0) return;
+            const edx = (e.x + e.width/2) - (player.x + player.width/2);
+            const edy = (e.y + e.height/2) - (player.y + player.height/2);
+            const edist = Math.sqrt(edx*edx + edy*edy);
+            const reach = (player.swordLength || 70) * (player.multishot > 1 ? 1.2 : 1);
+            
+            if (edist < reach + e.width/2) {
+                const targetAng = Math.atan2(edy, edx);
+                const mouseDx = mouseX - (player.x + player.width/2);
+                const mouseDy = mouseY - (player.y + player.height/2);
+                const mouseAng = Math.atan2(mouseDy, mouseDx);
+                let diff = Math.abs(targetAng - mouseAng);
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                diff = Math.abs(diff);
+
+                const cone = 1.2 + (player.multishot - 1) * 0.5;
+                if (diff < cone || player.whirlwind) {
+                    let dmg = player.damage * (1 + (player.currentSwingCharge || 0) * 2);
+                    if (player.crit && Math.random() < player.crit) dmg *= 2.5;
+                    e.health -= dmg;
+                    e.hitTimer = 0.15;
+                    spawnParticles(e.x + e.width/2, e.y + e.height/2, e.color, 10);
+                    sfx.click();
+                    if (player.lifesteal && Math.random() < player.lifesteal && player.health < player.maxHealth) {
+                        player.health++;
+                        updateHealthUI();
+                    }
+                }
+            }
+        });
+
+        // Sword Collision with Boss Minions
+        if (boss && boss.minions) {
+            boss.minions.forEach(m => {
+                if (m.health <= 0) return;
+                const mdx = (m.x + m.width/2) - (player.x + player.width/2);
+                const mdy = (m.y + m.height/2) - (player.y + player.height/2);
+                const mdist = Math.sqrt(mdx*mdx + mdy*mdy);
+                const reach = (player.swordLength || 70) * (player.multishot > 1 ? 1.2 : 1);
+                if (mdist < reach + m.width/2) {
+                    m.health = 0;
+                    spawnParticles(m.x + m.width/2, m.y + m.height/2, m.color, 10);
+                }
+            });
         }
     }
 

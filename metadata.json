@@ -1,6 +1,6 @@
 {
-  "name": "Untitled Boss Fight Reloaded",
-  "description": "An intense boss fight arena game with fast-paced dash combat.",
+  "name": "Untitled Boss Fight: Reloaded",
+  "description": "An intense action boss fight game with customizable weapons, platformer arenas, and Charlie's merchant shop.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

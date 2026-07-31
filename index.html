@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DESCENDANT</title>
+    <title>Untitled Boss Fight: Reloaded</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -43,8 +43,8 @@
 
         <!-- Title Screen -->
         <div id="title-screen" class="overlay">
-            <h1>DESCENDANT</h1>
-            <p>Minecraft Boss Rush by Gerg</p>
+            <h1 style="font-size: 32px; text-shadow: 0 0 20px rgba(0, 210, 255, 0.8), 0 0 40px rgba(155, 89, 182, 0.6); letter-spacing: 3px; font-weight: 900; margin-bottom: 6px;">UNTITLED BOSS FIGHT: RELOADED</h1>
+            <p style="color: #f1c40f; font-weight: bold; letter-spacing: 2px; margin-bottom: 20px; font-size: 13px; text-transform: uppercase;">⚡ THE ULTIMATE ACTION BOSS FIGHT ARENA ⚡</p>
             <div class="menu-buttons">
                 <button onclick="startGame()">Start Descent</button>
                 <div style="display: flex; gap: 10px;">
@@ -81,6 +81,7 @@
 
         <!-- Avatar Editor Screen -->
         <div id="avatar-screen" class="overlay" style="display: none;">
+            <button class="mobile-close-corner" onclick="showTitle()">✕</button>
             <h2>AVATAR EDITOR</h2>
             <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 300px;">
                 <div id="avatar-preview-container" style="width: 100px; height: 100px; background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.2); border-radius: 12px; display: flex; justify-content: center; align-items: center;">
@@ -115,6 +116,7 @@
 
         <!-- Sandbox Screen -->
         <div id="sandbox-screen" class="overlay" style="display: none; padding-bottom: 20px;">
+            <button class="mobile-close-corner" onclick="showTitle()">✕</button>
             <h2>SANDBOX MODE</h2>
             <div style="display: flex; flex-wrap: wrap; gap: 20px; width: 90%; max-width: 800px; height: 100%; max-height: calc(100vh - 200px); text-align: left; margin-bottom: 20px;">
                 <div style="flex: 1; min-width: 250px; background: rgba(0,0,0,0.5); padding: 15px; border-radius: 8px; overflow-y: auto;">
@@ -148,6 +150,7 @@
 
         <!-- Controls Screen -->
         <div id="controls-screen" class="overlay" style="display: none;">
+            <button class="mobile-close-corner" onclick="showTitle()">✕</button>
             <h2>SETTINGS & CONTROLS</h2>
             
             <div class="settings-group" style="margin-bottom: 20px; text-align: left; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; width: 300px;">
@@ -175,6 +178,7 @@
 
         <!-- Credits Screen -->
         <div id="credits-screen" class="overlay" style="display: none; background: rgba(0, 0, 0, 0.95);">
+            <button class="mobile-close-corner" onclick="showTitle()">✕</button>
             <h3>CREDITS</h3>
             <div style="font-size: 14px; text-align: left; max-width: 500px; display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; line-height: 1.5;">
                 <p><strong>M.T.</strong> - Playtester.</p>
@@ -199,6 +203,7 @@
 
         <!-- Charlie's Merchant Screen -->
         <div id="merchant-screen" class="overlay" style="display: none; background: rgba(15, 10, 5, 0.95); z-index: 9999;">
+            <button class="mobile-close-corner" onclick="closeMerchantShop()">✕</button>
             <div style="text-align: center; max-width: 800px; width: 90%;">
                 <div style="font-size: 40px; margin-bottom: 5px;">🐔</div>
                 <h2 style="color: var(--accent-gold); margin-bottom: 2px; letter-spacing: 2px;">CHARLIE'S MERCHANT SHOP</h2>
@@ -219,6 +224,7 @@
         
         <!-- UI Components -->
         <div id="admin-panel" class="overlay" style="display: none;">
+            <button class="mobile-close-corner" onclick="showTitle()">✕</button>
             <h2>ADMIN PANEL</h2>
             <div style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 15px;">
                 <textarea id="announcement-input" placeholder="Global announcement message..." rows="3" style="padding: 10px; border-radius: 5px; border: none; width: 100%; font-size: 16px;"></textarea>
@@ -254,6 +260,7 @@
         </div>
         <!-- Achievement Modal -->
         <div id="achievement-modal" class="overlay" style="display: none; background: rgba(0,0,0,0.95); z-index: 10000; overflow-y: auto;">
+            <button class="mobile-close-corner" onclick="hideAchievements()">✕</button>
             <div style="width: 100%; max-width: 600px; margin: 40px auto; padding: 20px; background: #2c3e50; border: 2px solid #f1c40f; border-radius: 12px; box-shadow: 0 0 30px rgba(241, 196, 15, 0.2); display: flex; flex-direction: column; align-items: center;">
                 <h1 style="color: #f1c40f; text-align: center; margin-bottom: 20px; font-size: 32px; letter-spacing: 2px; text-shadow: 0 2px 10px rgba(241,196,15,0.5);">TROPHY ROOM</h1>
                 <div id="achievement-list" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">

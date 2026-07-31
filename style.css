@@ -140,12 +140,44 @@ canvas {
     background: rgba(10, 10, 10, 0.95);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
     text-align: center;
     z-index: 10;
     backdrop-filter: blur(8px);
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 25px 10px;
+    box-sizing: border-box;
+}
+
+.mobile-close-corner {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: rgba(231, 76, 60, 0.9);
+    color: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+    font-weight: bold;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    z-index: 10005;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    line-height: 1;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.mobile-close-corner:active {
+    transform: scale(0.92);
+    background: #c0392b;
 }
 
 .overlay h1 {

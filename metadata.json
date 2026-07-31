@@ -1,0 +1,6 @@
+{
+  "name": "Untitled Boss Fight Reloaded",
+  "description": "An intense boss fight arena game with fast-paced dash combat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

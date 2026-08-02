@@ -207,6 +207,12 @@ class SoundEngine {
     death() { this.play(200, 0.4, 'sawtooth', 0.1); }
     portal() { this.play(800, 0.2, 'square', 0.06); }
     click() { this.play(1000, 0.05, 'sine', 0.1, false); }
+    heal() {
+        const notes = [400, 600, 800, 1200];
+        notes.forEach((f, i) => {
+            setTimeout(() => this.play(f, 0.2, 'sine', 0.12), i * 80);
+        });
+    }
     win() {
         const notes = [523.25, 659.25, 783.99, 1046.50];
         notes.forEach((f, i) => {
@@ -541,6 +547,8 @@ const player = {
     color: localStorage.getItem('playerColor') || '#00d2ff',
     eyeStyle: localStorage.getItem('playerEyeStyle') || 'STARE',
     hat: localStorage.getItem('playerHat') || 'NONE',
+    weaponType: localStorage.getItem('selectedWeapon') || 'GUN',
+    weaponFlourish: localStorage.getItem('playerWeaponFlourish') || 'CLASSIC',
     health: PLAYER_MAX_HEALTH_DEFAULT,
     maxHealth: PLAYER_MAX_HEALTH_DEFAULT,
     invuln: 0,
@@ -896,6 +904,61 @@ function initAvatarEditor() {
         });
     }
 
+    const weaponGrid = document.getElementById('weapon-options');
+    if (weaponGrid) {
+        weaponGrid.innerHTML = '';
+        const WEAPONS_LIST = [
+            { id: 'GUN', label: 'Pistol' },
+            { id: 'SWORD', label: 'Blade' },
+            { id: 'BOOMERANG', label: 'Ranger' },
+            { id: 'GRENADE', label: 'Grenade' },
+            { id: 'WAND', label: 'Mage' },
+            { id: 'SPEEDSTER', label: 'Speedster' }
+        ];
+        WEAPONS_LIST.forEach(w => {
+            const btn = document.createElement('button');
+            btn.className = `eye-style-btn ${player.weaponType === w.id ? 'active' : ''}`;
+            btn.innerText = w.label;
+            btn.onclick = () => {
+                player.weaponType = w.id;
+                selectedWeapon = w.id;
+                localStorage.setItem('selectedWeapon', w.id);
+                if (w.id === 'SWORD') { player.damage = 25; PLAYER_FIRE_RATE = 0.4; player.hat = 'KNIGHT_HELMET'; player.outfit = 'ARMOR'; }
+                else if (w.id === 'BOOMERANG') { player.damage = 20; PLAYER_FIRE_RATE = 1.0; player.hat = 'BANDANA'; player.outfit = 'SCOUT'; }
+                else if (w.id === 'GRENADE') { player.damage = 40; PLAYER_FIRE_RATE = 1.2; player.hat = 'SOLDIER_HELMET'; player.outfit = 'SOLDIER'; }
+                else if (w.id === 'WAND') { player.damage = 25; PLAYER_FIRE_RATE = 0.35; player.hasChargeShot = true; player.hat = 'WIZARD_HAT'; player.outfit = 'ROBE'; }
+                else if (w.id === 'SPEEDSTER') { player.damage = 35; PLAYER_FIRE_RATE = 0.5; player.hat = 'SPIKES'; player.outfit = 'SUIT'; }
+                else { player.damage = 10; PLAYER_FIRE_RATE = 0.25; player.hat = 'FEDORA'; player.outfit = 'SUIT'; }
+                initAvatarEditor();
+            };
+            weaponGrid.appendChild(btn);
+        });
+    }
+
+    const flourishGrid = document.getElementById('flourish-options');
+    if (flourishGrid) {
+        flourishGrid.innerHTML = '';
+        const FLOURISH_LIST = [
+            { id: 'CLASSIC', label: 'Classic' },
+            { id: 'GOLDEN', label: '✨ Golden' },
+            { id: 'NEON_CYBER', label: '⚡ Cyber Neon' },
+            { id: 'INFERNO', label: '🔥 Inferno' },
+            { id: 'VOID_DARK', label: '🌌 Void Dark' },
+            { id: 'CELESTIAL', label: '👑 Celestial' }
+        ];
+        FLOURISH_LIST.forEach(f => {
+            const btn = document.createElement('button');
+            btn.className = `eye-style-btn ${player.weaponFlourish === f.id ? 'active' : ''}`;
+            btn.innerText = f.label;
+            btn.onclick = () => {
+                player.weaponFlourish = f.id;
+                localStorage.setItem('playerWeaponFlourish', f.id);
+                initAvatarEditor();
+            };
+            flourishGrid.appendChild(btn);
+        });
+    }
+
     renderAvatarPreview();
 }
 
@@ -904,27 +967,133 @@ function renderAvatarPreview() {
     if (canvas) {
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawPlayerAvatar(ctx, 10, 10, 40, 40, player.color, player.eyeStyle, player.hat);
+        drawPlayerAvatar(ctx, 15, 15, 45, 45, player.color, player.eyeStyle, player.hat, player.outfit, player.weaponType, player.weaponFlourish);
     }
     
     const creationCanvas = document.getElementById('creationCanvas');
     if (creationCanvas) {
         const ctx = creationCanvas.getContext('2d');
         ctx.clearRect(0, 0, creationCanvas.width, creationCanvas.height);
-        drawPlayerAvatar(ctx, 10, 10, 60, 60, player.color, player.eyeStyle, player.hat);
+        drawPlayerAvatar(ctx, 10, 10, 60, 60, player.color, player.eyeStyle, player.hat, player.outfit, player.weaponType, player.weaponFlourish);
     }
 }
 
-function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE') {
+function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE', outfitStyle = 'NONE', weaponType = 'NONE', flourishStyle = 'NONE') {
+    if (hatStyle === 'NONE' && player && player.hat) hatStyle = player.hat;
+    if (outfitStyle === 'NONE' && player && player.outfit) outfitStyle = player.outfit;
+    if (weaponType === 'NONE' && player && player.weaponType) weaponType = player.weaponType;
+    if (flourishStyle === 'NONE' && player && player.weaponFlourish) flourishStyle = player.weaponFlourish;
+
+    ctx.save();
     ctx.shadowBlur = 10;
     ctx.shadowColor = color;
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
     ctx.shadowBlur = 0;
 
-    // Hat rendering
+    // --- OUTFITS ---
+    if (outfitStyle === 'SUIT') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.3, y + h * 0.4);
+        ctx.lineTo(x + w * 0.5, y + h * 0.7);
+        ctx.lineTo(x + w * 0.7, y + h * 0.4);
+        ctx.fill();
+        ctx.fillStyle = '#e74c3c';
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.45, y + h * 0.45);
+        ctx.lineTo(x + w * 0.55, y + h * 0.45);
+        ctx.lineTo(x + w * 0.5, y + h * 0.85);
+        ctx.fill();
+        ctx.fillStyle = '#111111';
+        ctx.fillRect(x + w * 0.1, y + h * 0.4, w * 0.2, h * 0.5);
+        ctx.fillRect(x + w * 0.7, y + h * 0.4, w * 0.2, h * 0.5);
+    } else if (outfitStyle === 'ARMOR') {
+        ctx.fillStyle = '#bdc3c7';
+        ctx.fillRect(x + w * 0.15, y + h * 0.45, w * 0.7, h * 0.5);
+        ctx.fillStyle = '#7f8c8d';
+        ctx.fillRect(x + w * 0.2, y + h * 0.5, w * 0.6, h * 0.4);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + w * 0.45, y + h * 0.55, w * 0.1, h * 0.25);
+        ctx.fillRect(x + w * 0.38, y + h * 0.62, w * 0.24, h * 0.1);
+    } else if (outfitStyle === 'SCOUT') {
+        ctx.fillStyle = '#d35400';
+        ctx.fillRect(x + w * 0.15, y + h * 0.45, w * 0.7, h * 0.5);
+        ctx.fillStyle = '#e67e22';
+        ctx.fillRect(x + w * 0.25, y + h * 0.45, w * 0.5, h * 0.45);
+        ctx.fillStyle = '#7e5109';
+        ctx.fillRect(x + w * 0.1, y + h * 0.75, w * 0.8, h * 0.12);
+        ctx.fillStyle = '#f39c12';
+        ctx.fillRect(x + w * 0.6, y + h * 0.7, w * 0.2, h * 0.18);
+    } else if (outfitStyle === 'SOLDIER') {
+        ctx.fillStyle = '#1e8449';
+        ctx.fillRect(x + w * 0.15, y + h * 0.45, w * 0.7, h * 0.5);
+        ctx.fillStyle = '#145a32';
+        ctx.fillRect(x + w * 0.2, y + h * 0.5, w * 0.25, h * 0.2);
+        ctx.fillRect(x + w * 0.55, y + h * 0.6, w * 0.25, h * 0.2);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + w * 0.2, y + h * 0.45, w * 0.1, h * 0.45);
+        ctx.fillRect(x + w * 0.4, y + h * 0.45, w * 0.1, h * 0.45);
+    } else if (outfitStyle === 'ROBE') {
+        ctx.fillStyle = '#8e44ad';
+        ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.7, h * 0.58);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.08, h * 0.58);
+        ctx.fillRect(x + w * 0.77, y + h * 0.4, w * 0.08, h * 0.58);
+        ctx.fillStyle = '#00ffff';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.5, y + h * 0.7, w * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // --- HATS ---
     if (hatStyle !== 'NONE') {
-        if (hatStyle === 'TOPHAT') {
+        if (hatStyle === 'FEDORA') {
+            ctx.fillStyle = '#1a252f';
+            ctx.fillRect(x - w * 0.2, y - h * 0.05, w * 1.4, h * 0.12);
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(x + w * 0.1, y - h * 0.45, w * 0.8, h * 0.4);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(x + w * 0.1, y - h * 0.15, w * 0.8, h * 0.1);
+        } else if (hatStyle === 'KNIGHT_HELMET') {
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(x - w * 0.05, y - h * 0.4, w * 1.1, h * 0.45);
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y - h * 0.45, w * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#111';
+            ctx.fillRect(x + w * 0.15, y - h * 0.2, w * 0.7, h * 0.08);
+        } else if (hatStyle === 'BANDANA') {
+            ctx.fillStyle = '#e67e22';
+            ctx.fillRect(x - w * 0.05, y - h * 0.2, w * 1.1, h * 0.25);
+            ctx.fillStyle = '#d35400';
+            ctx.fillRect(x + w * 0.2, y - h * 0.15, w * 0.6, h * 0.1);
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.8, y - h * 0.2);
+            ctx.lineTo(x + w * 1.0, y - h * 0.5);
+            ctx.lineTo(x + w * 0.7, y - h * 0.3);
+            ctx.fill();
+        } else if (hatStyle === 'SOLDIER_HELMET') {
+            ctx.fillStyle = '#1e8449';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y, w * 0.6, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(x - w * 0.1, y - h * 0.08, w * 1.2, h * 0.1);
+        } else if (hatStyle === 'WIZARD_HAT') {
+            ctx.fillStyle = '#8e44ad';
+            ctx.beginPath();
+            ctx.moveTo(x - w * 0.2, y);
+            ctx.lineTo(x + w * 0.5, y - h * 0.8);
+            ctx.lineTo(x + w * 1.2, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#f1c40f';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y - h * 0.4, w * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (hatStyle === 'TOPHAT') {
             ctx.fillStyle = '#222';
             ctx.fillRect(x - w*0.1, y - h*0.1, w*1.2, h*0.1);
             ctx.fillRect(x + w*0.2, y - h*0.6, w*0.6, h*0.5);
@@ -949,6 +1118,7 @@ function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE') {
         }
     }
 
+    // --- EYES ---
     ctx.fillStyle = '#fff';
     const eyeSize = w * 0.15;
     const eyeY = y + h * 0.3;
@@ -976,7 +1146,262 @@ function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE') {
         ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(centerX - eyeSpacing, eyeY + eyeSize/2, 1.5, 0, Math.PI * 2);
         ctx.arc(centerX + eyeSpacing, eyeY + eyeSize/2, 1.5, 0, Math.PI * 2); ctx.fill();
     }
+
+    // --- CLASS WEAPON & COSMETIC FLOURISH HELD BY CHARACTER ---
+    if (weaponType && weaponType !== 'NONE') {
+        ctx.save();
+        const wx = x + w + 3;
+        const wy = y + h * 0.4;
+
+        // Apply Cosmetic Flourish Effects Base
+        if (flourishStyle === 'GOLDEN') {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#f1c40f';
+        } else if (flourishStyle === 'NEON_CYBER') {
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = '#00d2ff';
+        } else if (flourishStyle === 'INFERNO') {
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = '#ff4757';
+        } else if (flourishStyle === 'VOID_DARK') {
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = '#8e44ad';
+        } else if (flourishStyle === 'CELESTIAL') {
+            ctx.shadowBlur = 16;
+            ctx.shadowColor = '#ffffff';
+        }
+
+        // Draw Base Weapon
+        if (weaponType === 'GUN') {
+            ctx.fillStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : (flourishStyle === 'NEON_CYBER' ? '#00d2ff' : '#bdc3c7');
+            ctx.fillRect(wx - 2, wy - 3, w * 0.45, h * 0.2);
+            ctx.fillRect(wx + 1, wy + 2, w * 0.15, h * 0.25);
+        } else if (weaponType === 'SWORD') {
+            ctx.fillStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : (flourishStyle === 'INFERNO' ? '#ff4757' : '#ecf0f1');
+            ctx.fillRect(wx - 1, wy - h * 0.5, w * 0.15, h * 0.8);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(wx - 4, wy + h * 0.1, w * 0.4, h * 0.1);
+        } else if (weaponType === 'BOOMERANG') {
+            ctx.strokeStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : (flourishStyle === 'NEON_CYBER' ? '#00d2ff' : '#e67e22');
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(wx - 3, wy - h * 0.3);
+            ctx.lineTo(wx + w * 0.25, wy);
+            ctx.lineTo(wx - 3, wy + h * 0.3);
+            ctx.stroke();
+        } else if (weaponType === 'GRENADE') {
+            ctx.fillStyle = flourishStyle === 'INFERNO' ? '#e67e22' : (flourishStyle === 'VOID_DARK' ? '#8e44ad' : '#27ae60');
+            ctx.beginPath();
+            ctx.arc(wx + 2, wy, w * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f39c12';
+            ctx.fillRect(wx, wy - w * 0.3, w * 0.12, h * 0.1);
+        } else if (weaponType === 'WAND') {
+            ctx.fillStyle = flourishStyle === 'VOID_DARK' ? '#8e44ad' : '#34495e';
+            ctx.fillRect(wx - 1, wy - h * 0.4, w * 0.12, h * 0.8);
+            ctx.fillStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : (flourishStyle === 'NEON_CYBER' ? '#00ffff' : '#ff00ff');
+            ctx.beginPath();
+            ctx.arc(wx, wy - h * 0.45, w * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (weaponType === 'SPEEDSTER') {
+            ctx.fillStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : (flourishStyle === 'NEON_CYBER' ? '#00ffff' : '#1abc9c');
+            ctx.beginPath();
+            ctx.moveTo(wx + 2, wy - h * 0.4);
+            ctx.lineTo(wx - 4, wy);
+            ctx.lineTo(wx, wy);
+            ctx.lineTo(wx - 2, wy + h * 0.4);
+            ctx.lineTo(wx + 6, wy - h * 0.1);
+            ctx.lineTo(wx + 2, wy - h * 0.1);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Render Flourish Particles & Sparkles
+        if (flourishStyle === 'GOLDEN') {
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 8px sans-serif';
+            ctx.fillText('✨', wx + 4, wy - 4);
+        } else if (flourishStyle === 'NEON_CYBER') {
+            ctx.strokeStyle = '#ff00ff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(wx + 2, wy, w * 0.35, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (flourishStyle === 'INFERNO') {
+            ctx.fillStyle = '#ff4757';
+            ctx.beginPath();
+            ctx.arc(wx + 2, wy - 6, 2, 0, Math.PI * 2);
+            ctx.arc(wx - 1, wy - 10, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (flourishStyle === 'VOID_DARK') {
+            ctx.strokeStyle = '#9b59b6';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(wx + 2, wy, w * 0.3, 0, Math.PI * 1.5);
+            ctx.stroke();
+        } else if (flourishStyle === 'CELESTIAL') {
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(wx + 2, wy - h * 0.5, w * 0.25, h * 0.08, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    ctx.restore();
 }
+
+function drawMannequin(ctx, obj) {
+    const w = obj.width;
+    const h = obj.height;
+    const x = -w / 2;
+    const y = -h / 2;
+
+    const isEquipped = (selectedWeapon === obj.weaponType);
+
+    // Pedestal Base
+    ctx.fillStyle = '#2c3e50';
+    ctx.strokeStyle = isEquipped ? '#2ecc71' : '#f39c12';
+    ctx.lineWidth = isEquipped ? 3 : 1;
+    ctx.fillRect(x - 6, y + h - 10, w + 12, 10);
+    ctx.strokeRect(x - 6, y + h - 10, w + 12, 10);
+
+    // Stand Pole
+    ctx.fillStyle = '#7f8c8d';
+    ctx.fillRect(-3, y + 18, 6, h - 28);
+
+    // Mannequin Avatar Body Box
+    const avatarX = x + 4;
+    const avatarY = y + 2;
+    const avatarW = w - 8;
+    const avatarH = h - 22;
+
+    drawPlayerAvatar(ctx, avatarX, avatarY, avatarW, avatarH, obj.color || '#34495e', 'STARE', obj.hatStyle, obj.outfitStyle, obj.weaponType, player.weaponFlourish);
+
+    // Display Weapon Prop next to mannequin
+    ctx.save();
+    ctx.translate(w / 2 + 10, 0);
+    if (obj.weaponType === 'GUN') {
+        ctx.fillStyle = '#bdc3c7';
+        ctx.fillRect(-6, -3, 12, 6);
+        ctx.fillRect(-2, 3, 4, 6);
+    } else if (obj.weaponType === 'SWORD') {
+        ctx.fillStyle = '#ecf0f1';
+        ctx.fillRect(-2, -14, 4, 24);
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(-6, 4, 12, 3);
+    } else if (obj.weaponType === 'BOOMERANG') {
+        ctx.strokeStyle = '#e67e22';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -8);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(8, -8);
+        ctx.stroke();
+    } else if (obj.weaponType === 'GRENADE') {
+        ctx.fillStyle = '#27ae60';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f39c12';
+        ctx.fillRect(-2, -10, 4, 3);
+    } else if (obj.weaponType === 'WAND') {
+        ctx.fillStyle = '#8e44ad';
+        ctx.fillRect(-2, -12, 4, 22);
+        ctx.fillStyle = '#ff00ff';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff00ff';
+        ctx.beginPath();
+        ctx.arc(0, -12, 5, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (obj.weaponType === 'SPEEDSTER') {
+        ctx.fillStyle = '#00ffff';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#00ffff';
+        ctx.beginPath();
+        ctx.moveTo(2, -12);
+        ctx.lineTo(-6, 0);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(-2, 12);
+        ctx.lineTo(6, -2);
+        ctx.lineTo(0, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+
+    // Class Name Title floating above
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = obj.color;
+    ctx.fillText(obj.className.toUpperCase(), 0, y - 20);
+
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = isEquipped ? '#2ecc71' : '#f39c12';
+    ctx.shadowBlur = isEquipped ? 10 : 0;
+    ctx.shadowColor = '#2ecc71';
+    ctx.fillText(isEquipped ? 'EQUIPPED ✔' : `[${obj.weaponName}]`, 0, y - 6);
+}
+
+function equipClass(obj) {
+    if (!obj) return;
+    selectedWeapon = obj.weaponType;
+    player.weaponType = obj.weaponType;
+    player.hat = obj.hatStyle;
+    player.outfit = obj.outfitStyle;
+    player.color = obj.color;
+
+    localStorage.setItem('selectedWeapon', obj.weaponType);
+    localStorage.setItem('playerHat', obj.hatStyle);
+    localStorage.setItem('playerOutfit', obj.outfitStyle);
+    localStorage.setItem('playerColor', obj.color);
+
+    // Apply weapon specific baseline stats
+    if (player.weaponType === 'SWORD') {
+        player.damage = 25;
+        PLAYER_FIRE_RATE = 0.4;
+    } else if (player.weaponType === 'BOOMERANG') {
+        player.damage = player.boomerangDamage || 20;
+        PLAYER_FIRE_RATE = 1.0; 
+    } else if (player.weaponType === 'GRENADE') {
+        player.damage = player.grenadeDamage || 40;
+        PLAYER_FIRE_RATE = 1.2;
+    } else if (player.weaponType === 'WAND') {
+        player.damage = 25;
+        PLAYER_FIRE_RATE = 0.35;
+        player.hasChargeShot = true;
+        player.chargeSpeed = 1.2;
+    } else if (player.weaponType === 'SPEEDSTER') {
+        player.damage = 35;
+        PLAYER_FIRE_RATE = 0.5;
+        player.dashSpeed = 1000;
+    } else { // GUN / Pistol
+        player.damage = 10;
+        PLAYER_FIRE_RATE = 0.25;
+    }
+
+    sfx.win();
+    setShake(6, 0.15);
+    spawnParticles(player.x + player.width / 2, player.y + player.height / 2, obj.accentColor || '#f1c40f', 25);
+
+    // Show temporary floating equip notification banner
+    roomTransition.bannerText = `EQUIPPED ${obj.className.toUpperCase()} CLASS!`;
+    roomTransition.bannerSubtext = `${obj.weaponName.toUpperCase()} • ${obj.description}`;
+    roomTransition.active = true;
+    roomTransition.phase = 'IN';
+    roomTransition.progress = 0.5;
+    setTimeout(() => {
+        if (roomTransition.phase === 'IN') {
+            roomTransition.active = false;
+        }
+    }, 1500);
+}
+window.equipClass = equipClass;
 
 function showAdminPanel() {
     document.getElementById('title-screen').style.display = 'none';
@@ -1164,8 +1589,93 @@ const ROOM_PUZZLE_PIECES = [
         validEntrances: [null],
         getExits: () => ['right'],
         buildObjects: () => [
-            { x: 140, y: 310, width: 140, height: 18, type: 'PLATFORM' },
-            { x: 500, y: 310, width: 140, height: 18, type: 'PLATFORM' }
+            // Starter room platforms for 6 class mannequins
+            { x: 30, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            { x: 150, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            { x: 270, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            { x: 390, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            { x: 510, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            { x: 630, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+
+            // Class Selection Mannequins
+            {
+                x: 60, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'GANGSTER',
+                className: 'Gangster',
+                weaponType: 'GUN',
+                weaponName: 'Pistol',
+                hatStyle: 'FEDORA',
+                outfitStyle: 'SUIT',
+                color: '#34495e',
+                accentColor: '#2c3e50',
+                description: 'Pistol, Fedora & Suit'
+            },
+            {
+                x: 180, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'KNIGHT',
+                className: 'Knight',
+                weaponType: 'SWORD',
+                weaponName: 'Sword',
+                hatStyle: 'KNIGHT_HELMET',
+                outfitStyle: 'ARMOR',
+                color: '#7f8c8d',
+                accentColor: '#bdc3c7',
+                description: 'Sword & Suit of Armor'
+            },
+            {
+                x: 300, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'SCOUT',
+                className: 'Scout',
+                weaponType: 'BOOMERANG',
+                weaponName: 'Boomerang',
+                hatStyle: 'BANDANA',
+                outfitStyle: 'SCOUT',
+                color: '#e67e22',
+                accentColor: '#d35400',
+                description: 'Boomerang & Hunter Garb'
+            },
+            {
+                x: 420, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'SOLDIER',
+                className: 'Soldier',
+                weaponType: 'GRENADE',
+                weaponName: 'Grenade',
+                hatStyle: 'SOLDIER_HELMET',
+                outfitStyle: 'SOLDIER',
+                color: '#27ae60',
+                accentColor: '#2ed573',
+                description: 'Grenade & Combat Gear'
+            },
+            {
+                x: 540, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'MAGE',
+                className: 'Mage',
+                weaponType: 'WAND',
+                weaponName: 'Wand',
+                hatStyle: 'WIZARD_HAT',
+                outfitStyle: 'ROBE',
+                color: '#8e44ad',
+                accentColor: '#ff00ff',
+                description: 'Wand & Wizard Hat'
+            },
+            {
+                x: 660, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'SPEEDSTER',
+                className: 'Speedster',
+                weaponType: 'SPEEDSTER',
+                weaponName: 'Dash',
+                hatStyle: 'SPIKES',
+                outfitStyle: 'SUIT',
+                color: '#1abc9c',
+                accentColor: '#00ffff',
+                description: '+30% Ground Speed & Invincible Dash'
+            }
         ]
     },
 
@@ -1476,88 +1986,189 @@ function triggerRoomTransition(exitDir, nextRoomIndex) {
     spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#f1c40f', 30);
 }
 
+let currentFloor = 1;
+let charlieRoomFloor2 = 13;
+
+function getMaxRoomsForFloor(floor) {
+    if (floor === 1) return 10;
+    if (floor === 2) return 15;
+    return 10;
+}
+
 function spawnRoomEnemies(objects) {
     enemies = [];
     enemyProjectiles = [];
 
-    const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 80);
+    const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 70);
     if (platforms.length === 0) return;
 
-    const count = Math.min(5, Math.max(2, Math.floor(1 + currentRoomIndex * 0.4 + Math.random() * 1.5)));
-    const enemyTypes = ['MELEE_CHASER', 'RANGED_TURRET', 'RUSHING_SKELETON', 'FLYING_BAT'];
+    if (currentFloor === 2) {
+        // Floor 2 High Security Prison Enemy Synergy
+        // Synergy: Tethers restrict movement, Sparks & Hex-Splitters fill restricted zones, Orbitals require precise aim
+        const floor2Types = ['TETHER', 'ORBITAL', 'HEX_SPLITTER', 'SPARK'];
+        const count = Math.min(6, Math.max(3, Math.floor(2 + currentRoomIndex * 0.3 + Math.random() * 1.5)));
 
-    for (let i = 0; i < count; i++) {
-        const plat = platforms[Math.floor(Math.random() * platforms.length)];
-        const type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
-        let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
-        let spawnY = plat.y - 32;
+        for (let i = 0; i < count; i++) {
+            const plat = platforms[Math.floor(Math.random() * platforms.length)];
+            let type;
+            if (i === 0) type = 'TETHER';
+            else if (i === 1) type = 'ORBITAL';
+            else type = floor2Types[Math.floor(Math.random() * floor2Types.length)];
 
-        if (type === 'MELEE_CHASER') {
-            enemies.push({
-                id: i,
-                type: 'MELEE_CHASER',
-                x: spawnX,
-                y: spawnY,
-                width: 28,
-                height: 28,
-                vx: 0,
-                vy: 0,
-                speed: 130 + Math.random() * 30,
-                health: 18 + currentRoomIndex * 3,
-                maxHealth: 18 + currentRoomIndex * 3,
-                color: '#2ecc71',
-                hitTimer: 0,
-                jumpTimer: 0
-            });
-        } else if (type === 'RANGED_TURRET') {
-            enemies.push({
-                id: i,
-                type: 'RANGED_TURRET',
-                x: spawnX,
-                y: spawnY - 4,
-                width: 32,
-                height: 32,
-                vx: 0,
-                vy: 0,
-                health: 22 + currentRoomIndex * 4,
-                maxHealth: 22 + currentRoomIndex * 4,
-                color: '#9b59b6',
-                shootTimer: 1.2 + Math.random() * 1.5,
-                hitTimer: 0
-            });
-        } else if (type === 'RUSHING_SKELETON') {
-            enemies.push({
-                id: i,
-                type: 'RUSHING_SKELETON',
-                x: spawnX,
-                y: spawnY,
-                width: 26,
-                height: 32,
-                vx: 0,
-                vy: 0,
-                speed: 180,
-                health: 15 + currentRoomIndex * 2,
-                maxHealth: 15 + currentRoomIndex * 2,
-                color: '#ecf0f1',
-                hitTimer: 0
-            });
-        } else if (type === 'FLYING_BAT') {
-            enemies.push({
-                id: i,
-                type: 'FLYING_BAT',
-                x: spawnX,
-                y: Math.max(50, spawnY - 60 - Math.random() * 60),
-                width: 24,
-                height: 20,
-                vx: 0,
-                vy: 0,
-                speed: 110 + Math.random() * 30,
-                health: 12 + currentRoomIndex * 2,
-                maxHealth: 12 + currentRoomIndex * 2,
-                color: '#e74c3c',
-                hitTimer: 0,
-                wingTimer: Math.random() * 10
-            });
+            let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
+            let spawnY = plat.y - 35;
+
+            if (type === 'TETHER') {
+                const orientation = Math.random() < 0.5 ? 'HORIZONTAL' : 'VERTICAL';
+                enemies.push({
+                    id: i,
+                    type: 'TETHER',
+                    x: spawnX,
+                    y: Math.max(60, spawnY - 30),
+                    width: 32,
+                    height: 32,
+                    health: 35 + currentRoomIndex * 3,
+                    maxHealth: 35 + currentRoomIndex * 3,
+                    color: '#e74c3c',
+                    laserOrientation: orientation,
+                    laserAngle: orientation === 'HORIZONTAL' ? 0 : Math.PI / 2,
+                    laserTimer: 0,
+                    hitTimer: 0
+                });
+            } else if (type === 'ORBITAL') {
+                enemies.push({
+                    id: i,
+                    type: 'ORBITAL',
+                    x: spawnX,
+                    y: Math.max(50, spawnY - 60 - Math.random() * 40),
+                    width: 36,
+                    height: 36,
+                    health: 35 + currentRoomIndex * 3,
+                    maxHealth: 35 + currentRoomIndex * 3,
+                    color: '#00d2ff',
+                    shieldAngle: Math.random() * Math.PI * 2,
+                    shields: [
+                        { hp: 14 + currentRoomIndex, maxHp: 14 + currentRoomIndex },
+                        { hp: 14 + currentRoomIndex, maxHp: 14 + currentRoomIndex },
+                        { hp: 14 + currentRoomIndex, maxHp: 14 + currentRoomIndex }
+                    ],
+                    shootTimer: 1.2 + Math.random() * 1.2,
+                    hitTimer: 0
+                });
+            } else if (type === 'HEX_SPLITTER') {
+                enemies.push({
+                    id: i,
+                    type: 'HEX_SPLITTER',
+                    x: spawnX,
+                    y: spawnY,
+                    width: 40,
+                    height: 40,
+                    vx: 0,
+                    vy: 0,
+                    speed: 120 + Math.random() * 20,
+                    health: 45 + currentRoomIndex * 4,
+                    maxHealth: 45 + currentRoomIndex * 4,
+                    color: '#9b59b6',
+                    hitTimer: 0,
+                    jumpTimer: 0
+                });
+            } else if (type === 'SPARK') {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 260 + Math.random() * 50;
+                enemies.push({
+                    id: i,
+                    type: 'SPARK',
+                    x: Math.max(40, Math.min(canvas.width - 60, spawnX)),
+                    y: Math.max(40, spawnY - 80),
+                    width: 22,
+                    height: 22,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    health: 25 + currentRoomIndex * 2,
+                    maxHealth: 25 + currentRoomIndex * 2,
+                    color: '#f1c40f',
+                    tweakTimer: 1.0 + Math.random() * 0.8,
+                    hitTimer: 0
+                });
+            }
+        }
+    } else {
+        const count = Math.min(5, Math.max(2, Math.floor(1 + currentRoomIndex * 0.4 + Math.random() * 1.5)));
+        const enemyTypes = ['MELEE_CHASER', 'RANGED_TURRET', 'RUSHING_SKELETON', 'FLYING_BAT'];
+
+        for (let i = 0; i < count; i++) {
+            const plat = platforms[Math.floor(Math.random() * platforms.length)];
+            const type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+            let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
+            let spawnY = plat.y - 32;
+
+            if (type === 'MELEE_CHASER') {
+                enemies.push({
+                    id: i,
+                    type: 'MELEE_CHASER',
+                    x: spawnX,
+                    y: spawnY,
+                    width: 28,
+                    height: 28,
+                    vx: 0,
+                    vy: 0,
+                    speed: 130 + Math.random() * 30,
+                    health: 18 + currentRoomIndex * 3,
+                    maxHealth: 18 + currentRoomIndex * 3,
+                    color: '#2ecc71',
+                    hitTimer: 0,
+                    jumpTimer: 0
+                });
+            } else if (type === 'RANGED_TURRET') {
+                enemies.push({
+                    id: i,
+                    type: 'RANGED_TURRET',
+                    x: spawnX,
+                    y: spawnY - 4,
+                    width: 32,
+                    height: 32,
+                    vx: 0,
+                    vy: 0,
+                    health: 22 + currentRoomIndex * 4,
+                    maxHealth: 22 + currentRoomIndex * 4,
+                    color: '#9b59b6',
+                    shootTimer: 1.2 + Math.random() * 1.5,
+                    hitTimer: 0
+                });
+            } else if (type === 'RUSHING_SKELETON') {
+                enemies.push({
+                    id: i,
+                    type: 'RUSHING_SKELETON',
+                    x: spawnX,
+                    y: spawnY,
+                    width: 26,
+                    height: 32,
+                    vx: 0,
+                    vy: 0,
+                    speed: 180,
+                    health: 15 + currentRoomIndex * 2,
+                    maxHealth: 15 + currentRoomIndex * 2,
+                    color: '#ecf0f1',
+                    hitTimer: 0
+                });
+            } else if (type === 'FLYING_BAT') {
+                enemies.push({
+                    id: i,
+                    type: 'FLYING_BAT',
+                    x: spawnX,
+                    y: Math.max(50, spawnY - 60 - Math.random() * 60),
+                    width: 24,
+                    height: 20,
+                    vx: 0,
+                    vy: 0,
+                    speed: 110 + Math.random() * 30,
+                    health: 12 + currentRoomIndex * 2,
+                    maxHealth: 12 + currentRoomIndex * 2,
+                    color: '#e74c3c',
+                    hitTimer: 0,
+                    wingTimer: Math.random() * 10
+                });
+            }
         }
     }
 
@@ -1637,10 +2248,26 @@ function loadRoom(roomIndex, cameFromDir = null) {
     lavaTimer = 0;
     lavaFlash = 0;
 
+    const maxRooms = getMaxRoomsForFloor(currentFloor);
+
     if (currentRoomIndex === 1) {
         currentRoomType = 'STARTER';
         entranceDoorDir = null;
         entranceClosed = true;
+
+        if (currentFloor > 1) {
+            player.health = player.maxHealth;
+            sfx.heal();
+            spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#2ecc71', 30);
+            roomTransition.bannerText = "SAFE ROOM HEALED! ❤️";
+            roomTransition.bannerSubtext = "HEALTH FULLY RESTORED";
+            roomTransition.active = true;
+            roomTransition.phase = 'IN';
+            roomTransition.progress = 0.5;
+            setTimeout(() => {
+                if (roomTransition.phase === 'IN') roomTransition.active = false;
+            }, 1500);
+        }
 
         const piece = ROOM_PUZZLE_PIECES.find(p => p.id === 'STARTER_PIECE');
         const exits = piece.getExits(null);
@@ -1656,7 +2283,7 @@ function loadRoom(roomIndex, cameFromDir = null) {
         player.y = 330;
         player.velX = 0;
         player.velY = 0;
-    } else if (currentRoomIndex === 10) {
+    } else if (currentRoomIndex === maxRooms) {
         currentRoomType = 'BOSS';
         entranceDoorDir = getOppositeDirection(cameFromDir) || 'left';
         entranceClosed = false;
@@ -1675,16 +2302,24 @@ function loadRoom(roomIndex, cameFromDir = null) {
         worldObjects = piece.buildObjects(entranceDoorDir);
         positionPlayerAtEntrance(entranceDoorDir);
 
-        // Spawn Boss in Boss Room!
-        boss = createBoss(Math.min(rushIndex, BOSS_DATA.length - 1));
+        // Spawn Boss in Boss Room! (Floor 1: Alpha Core, Floor 2: Beta Core)
+        const bossIndex = currentFloor === 1 ? 0 : 1;
+        boss = createBoss(bossIndex);
     } else {
-        // Rooms 2..9
+        // Intermediary rooms
         entranceDoorDir = getOppositeDirection(cameFromDir) || 'left';
         entranceClosed = false;
 
         if (isInfiniteMode) {
             if (Math.random() < 0.15) {
                 currentRoomType = 'MERCHANT';
+            } else {
+                currentRoomType = 'STANDARD';
+            }
+        } else if (currentFloor === 2) {
+            if (currentRoomIndex === charlieRoomFloor2) {
+                currentRoomType = 'MERCHANT';
+                merchantSpawnedThisRun = true;
             } else {
                 currentRoomType = 'STANDARD';
             }
@@ -1928,16 +2563,26 @@ function initLevel() {
     } else if (player.weaponType === 'WAND') {
         player.damage = 15;
         PLAYER_FIRE_RATE = 0.6;
+    } else if (player.weaponType === 'SPEEDSTER') {
+        player.damage = 35;
+        PLAYER_FIRE_RATE = 0.5;
     } else {
         player.damage = 10;
         PLAYER_FIRE_RATE = 0.25;
     }
+    player.isDashing = false;
+    player.dashTimer = 0;
+    player.dashHitTargets = [];
+    player.dashSpeed = 1000;
+    player.dashExplosiveTrail = false;
     jumpForce = -750;
     PLAYER_BULLET_SPEED = 800;
     randomPlatformTimer = 3.0;
     
+    currentFloor = 1;
+    charlieRoomFloor2 = Math.random() < 0.5 ? 13 : 14;
     rushIndex = 0;
-    boss = null; // Bosses temporarily disabled
+    boss = null;
 
     loadRoom(1, null);
 }
@@ -1975,14 +2620,16 @@ function updateHealthUI() {
     }
     
     if (rushCounter) {
+        const totalRooms = getMaxRoomsForFloor(currentFloor);
         if (currentRoomType === 'STARTER') {
-            rushCounter.innerText = "STARTER ROOM (SAFE ZONE)";
+            rushCounter.innerText = `FLOOR ${currentFloor} - STARTER ROOM (SAFE ZONE)`;
         } else if (currentRoomType === 'MERCHANT') {
-            rushCounter.innerText = `ROOM ${currentRoomIndex} - CHARLIE'S SHOP 🐔`;
+            rushCounter.innerText = `FLOOR ${currentFloor} - ROOM ${currentRoomIndex} - CHARLIE'S SHOP 🐔`;
         } else if (currentRoomType === 'BOSS') {
-            rushCounter.innerText = "FLOOR 10 - BOSS ROOM 🏆";
+            rushCounter.innerText = `FLOOR ${currentFloor} - ROOM ${totalRooms} - BOSS LAIR 🏆`;
         } else {
-            rushCounter.innerText = `FLOOR ${currentRoomIndex} OF 10`;
+            const themeLabel = currentFloor === 2 ? "PRISON CELL" : "ROOM";
+            rushCounter.innerText = `FLOOR ${currentFloor} - ${themeLabel} ${currentRoomIndex} OF ${totalRooms}`;
         }
         rushCounter.style.color = '#f1c40f';
         rushCounter.style.opacity = 0.9;
@@ -2050,7 +2697,7 @@ function updateHealthUI() {
 }
 
 function playerTakeDamage(source = 'default') {
-    if (player.invuln > 0 || player.health <= 0 || gameState !== 'PLAYING') return;
+    if (player.invuln > 0 || player.health <= 0 || gameState !== 'PLAYING' || player.isDashing) return;
 
     if (player.lastStandUsed === false && player.health === 1) {
         player.invuln = 4.0;
@@ -2175,7 +2822,13 @@ const WAND_UPGRADES = [
     { id: 'WAND_SPLAT', title: 'Mana Burst', rarity: 'RARE', weapon: 'WAND', buff: 'Size +50%', defect: 'Move speed -5%', run: () => { player.bulletSize *= 1.5; playerMoveSpeed *= 0.95; } }
 ];
 
-const ALL_UPGRADES = [...UPGRADES, ...BOOMERANG_UPGRADES, ...GRENADE_UPGRADES, ...WAND_UPGRADES];
+const SPEEDSTER_UPGRADES = [
+    { id: 'SPEEDSTER_IMPACT', title: 'Sonic Impact', rarity: 'RARE', weapon: 'SPEEDSTER', buff: 'Dash DMG +20', defect: 'Max HP -1', run: () => { player.damage += 20; player.maxHealth = Math.max(1, player.maxHealth - 1); player.health = Math.min(player.health, player.maxHealth); updateHealthUI(); } },
+    { id: 'SPEEDSTER_OVERDRIVE', title: 'Hyper Thrust', rarity: 'EPIC', weapon: 'SPEEDSTER', buff: 'Dash Speed +40%', defect: 'Cooldown +0.1s', run: () => { player.dashSpeed = (player.dashSpeed || 1000) * 1.4; PLAYER_FIRE_RATE += 0.1; } },
+    { id: 'SPEEDSTER_PHANTOM', title: 'Phantom Trail', rarity: 'LEGENDARY', weapon: 'SPEEDSTER', buff: 'Dash leaves explosions', defect: 'Max HP -2', run: () => { player.dashExplosiveTrail = true; player.maxHealth = Math.max(1, player.maxHealth - 2); player.health = Math.min(player.health, player.maxHealth); updateHealthUI(); } }
+];
+
+const ALL_UPGRADES = [...UPGRADES, ...BOOMERANG_UPGRADES, ...GRENADE_UPGRADES, ...WAND_UPGRADES, ...SPEEDSTER_UPGRADES];
 
 function checkLevelUp() {
     let reqXP = Math.floor(3.0 * Math.pow(currentLevel, 2));
@@ -2454,6 +3107,27 @@ window.addEventListener('mouseup', (e) => {
 
 function shoot(bonusCharge = 0) {
     if (player.health <= 0) return;
+
+    if (player.weaponType === 'SPEEDSTER') {
+        if (player.isDashing) return;
+        let dx = mouseX - (player.x + player.width/2);
+        let dy = mouseY - (player.y + player.height/2);
+        let angle = Math.atan2(dy, dx);
+        if (Math.hypot(dx, dy) < 5) {
+            angle = player.velX >= 0 ? 0 : Math.PI;
+        }
+        const spd = player.dashSpeed || 1000;
+        player.isDashing = true;
+        player.dashTimer = 0.28;
+        player.dashVx = Math.cos(angle) * spd;
+        player.dashVy = Math.sin(angle) * spd;
+        player.dashHitTargets = [];
+        player.fireCooldown = PLAYER_FIRE_RATE || 0.5;
+        sfx.portal();
+        setShake(8, 0.15);
+        spawnParticles(player.x + player.width/2, player.y + player.height/2, '#00ffff', 25);
+        return;
+    }
     
     if (player.weaponType === 'SWORD' && !player.throwingSword) {
         if (player.isSwinging) return;
@@ -2514,23 +3188,60 @@ function shoot(bonusCharge = 0) {
     }
 
     if (player.weaponType === 'WAND') {
+        let tier = 1;
+        let tierName = "FLARE";
+        let dmgMult = 1.3;
+        let sizeMult = 1.3;
+        let speed = 650;
+        let expRadius = 70;
+        let color = '#00ffff';
+
+        if (bonusCharge >= 1.2) {
+            tier = 3;
+            tierName = "GIGAFLARE";
+            dmgMult = 6.5;
+            sizeMult = 3.2;
+            speed = 450;
+            expRadius = 220;
+            color = '#8e44ad';
+            setShake(18, 0.4);
+        } else if (bonusCharge >= 0.5) {
+            tier = 2;
+            tierName = "MEGAFLARE";
+            dmgMult = 3.0;
+            sizeMult = 2.0;
+            speed = 550;
+            expRadius = 125;
+            color = '#e74c3c';
+            setShake(8, 0.2);
+        }
+
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
+            dx = (player.velX >= 0) ? 1 : -1;
+            dy = 0;
+        }
+
         const count = player.multishot || 1;
         for (let i = 0; i < count; i++) {
-            const angle = Math.atan2(dy, dx) + (i - (count-1)/2) * 0.4;
+            const angle = Math.atan2(dy, dx) + (i - (count-1)/2) * 0.25;
             player.bullets.push({
                 x: player.x + player.width/2,
                 y: player.y + player.height/2,
-                vx: Math.cos(angle) * 200, // Starts slow
-                vy: Math.sin(angle) * 200,
-                radius: (player.bulletSize || 8) * 1.2,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                radius: (player.bulletSize || 8) * sizeMult,
                 isWand: true,
-                life: (player.bulletLife || 3),
-                homingPower: player.wandHomingPower || 1.0,
-                color: '#ff00ff',
-                initialDelay: 0.4 // Delay before it starts homing
+                life: 6.0,
+                homingPower: player.wandHomingPower || 0.8,
+                color: color,
+                tier: tier,
+                tierName: tierName,
+                damageScale: dmgMult,
+                explosionRadius: expRadius,
+                initialDelay: 0.15
             });
         }
-        player.fireCooldown = PLAYER_FIRE_RATE * 1.2;
+        player.fireCooldown = PLAYER_FIRE_RATE;
         sfx.portal();
         return;
     }
@@ -2638,7 +3349,9 @@ window.addEventListener('keydown', (e) => {
         if (dialogueActive) {
             closeDialogue();
         } else if (currentInteractable) {
-            if (currentInteractable.type === 'NPC') {
+            if (currentInteractable.type === 'MANNEQUIN') {
+                equipClass(currentInteractable);
+            } else if (currentInteractable.type === 'NPC') {
                 if (currentInteractable.isCharlie) {
                     openMerchantShop();
                 } else {
@@ -2661,7 +3374,9 @@ function handleMobileInteract() {
     if (dialogueActive) {
         closeDialogue();
     } else if (currentInteractable) {
-        if (currentInteractable.type === 'NPC') {
+        if (currentInteractable.type === 'MANNEQUIN') {
+            equipClass(currentInteractable);
+        } else if (currentInteractable.type === 'NPC') {
             if (currentInteractable.isCharlie) {
                 openMerchantShop();
             } else {
@@ -2987,6 +3702,73 @@ function updateEnemies(dt) {
                 e.x += (dx / dist) * e.speed * dt;
                 e.y += (dy / dist) * e.speed * dt;
             }
+        } else if (e.type === 'TETHER') {
+            // Slicing laser hazard
+            if (e.laserOrientation === 'HORIZONTAL') {
+                if (Math.abs((player.y + player.height / 2) - (e.y + e.height / 2)) < (player.height / 2 + 3)) {
+                    playerTakeDamage();
+                }
+            } else {
+                if (Math.abs((player.x + player.width / 2) - (e.x + e.width / 2)) < (player.width / 2 + 3)) {
+                    playerTakeDamage();
+                }
+            }
+        } else if (e.type === 'ORBITAL') {
+            e.shieldAngle = (e.shieldAngle || 0) + dt * 2.2;
+            e.shootTimer -= dt;
+            if (e.shootTimer <= 0) {
+                e.shootTimer = 1.4 + Math.random() * 0.8;
+                const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+                const dy = (player.y + player.height / 2) - (e.y + e.height / 2);
+                const ang = Math.atan2(dy, dx);
+                enemyProjectiles.push({
+                    x: e.x + e.width / 2,
+                    y: e.y + e.height / 2,
+                    vx: Math.cos(ang) * 320,
+                    vy: Math.sin(ang) * 320,
+                    radius: 8,
+                    life: 4.0,
+                    color: '#00d2ff'
+                });
+                sfx.click();
+            }
+        } else if (e.type === 'HEX_SPLITTER') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                        }
+                    }
+                }
+            });
+            const dx = (player.x + player.width / 2) - (e.x + e.width / 2);
+            e.vx = Math.sign(dx) * e.speed;
+            e.x += e.vx * dt;
+        } else if (e.type === 'HEX_SHARD') {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (e.x < 10 || e.x > canvas.width - 25) e.vx *= -1;
+            if (e.y < 10 || e.y > canvas.height - 25) e.vy *= -1;
+        } else if (e.type === 'SPARK') {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (e.x < 15) { e.x = 15; e.vx *= -1; }
+            if (e.x > canvas.width - 35) { e.x = canvas.width - 35; e.vx *= -1; }
+            if (e.y < 15) { e.y = 15; e.vy *= -1; }
+            if (e.y > canvas.height - 35) { e.y = canvas.height - 35; e.vy *= -1; }
+
+            e.tweakTimer -= dt;
+            if (e.tweakTimer <= 0) {
+                e.tweakTimer = 1.0 + Math.random() * 0.8;
+                const speed = Math.hypot(e.vx, e.vy);
+                const curAng = Math.atan2(e.vy, e.vx) + (Math.random() - 0.5) * 1.2;
+                e.vx = Math.cos(curAng) * speed;
+                e.vy = Math.sin(curAng) * speed;
+            }
         }
 
         if (e.y > canvas.height + 10 || e.x < -60 || e.x > canvas.width + 60 || e.y < -60) {
@@ -3020,6 +3802,29 @@ function updateEnemies(dt) {
         if (e.health <= 0) {
             sfx.win();
             spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 18);
+
+            // Hex-Splitter spawns 3 fast Hex-Shards when destroyed!
+            if (e.type === 'HEX_SPLITTER') {
+                for (let k = 0; k < 3; k++) {
+                    const shardAngle = (k / 3) * Math.PI * 2 + Math.random();
+                    const shardSpd = 240 + Math.random() * 60;
+                    enemies.push({
+                        id: Date.now() + Math.random(),
+                        type: 'HEX_SHARD',
+                        x: e.x + e.width / 2 - 9,
+                        y: e.y + e.height / 2 - 9,
+                        width: 18,
+                        height: 18,
+                        vx: Math.cos(shardAngle) * shardSpd,
+                        vy: Math.sin(shardAngle) * shardSpd,
+                        health: 12 + currentRoomIndex,
+                        maxHealth: 12 + currentRoomIndex,
+                        color: '#a29bfe',
+                        hitTimer: 0
+                    });
+                }
+            }
+
             for (let i = 0; i < 3; i++) {
                 xpOrbs.push({
                     x: e.x + e.width / 2,
@@ -3560,11 +4365,38 @@ function update(timestamp) {
             spawnParticles(b.x + Math.random()*b.width, b.y + Math.random()*b.height, b.color, 2);
             if (b.attackTimer <= 0) {
                 if (isSandboxMode) {
-                    nextLevel(); // End sandbox run
-                } else if (!isInfiniteMode && rushIndex >= BOSS_DATA.length - 1) {
-                    spawnNextBoss(); // Actually this terminates the normal run and shows win screen
+                    nextLevel();
                 } else {
-                    spawnNextBoss();
+                    // Boss Defeated! Unlock exit doors in Boss Room
+                    boss = null;
+                    Object.keys(roomDoors).forEach(d => {
+                        if (roomDoors[d].active && !roomDoors[d].isEntrance) {
+                            roomDoors[d].isLocked = false;
+                        }
+                    });
+                    buildRoomBoundaryWalls();
+                    sfx.win();
+                    setShake(15, 0.4);
+                    sfx.portal();
+
+                    if (currentFloor === 1) {
+                        roomTransition.bannerText = "ALPHA CORE DEFEATED!";
+                        roomTransition.bannerSubtext = "ENTER THE OPEN DOOR TO ASCEND TO FLOOR 2 🚪";
+                    } else {
+                        roomTransition.bannerText = "BETA CORE DEFEATED!";
+                        roomTransition.bannerSubtext = "ENTER THE OPEN DOOR TO COMPLETE THE PRISON ESCAPE 🏆";
+                    }
+
+                    for (let i = 0; i < 15; i++) {
+                        xpOrbs.push({
+                            x: b.x + b.width / 2,
+                            y: b.y + b.height / 2,
+                            vx: (Math.random() - 0.5) * 400,
+                            vy: -Math.random() * 300 - 100,
+                            value: 2,
+                            homingDelay: 0.5 + Math.random() * 0.5
+                        });
+                    }
                 }
             }
         }
@@ -3965,46 +4797,145 @@ function update(timestamp) {
         if (p.isWand) {
             p.life -= dt;
             p.initialDelay -= dt;
-            if (p.initialDelay <= 0 && boss && boss.health > 0) {
-                const dx = (boss.x + boss.width/2) - p.x;
-                const dy = (boss.y + boss.height/2) - p.y;
-                const dist = Math.sqrt(dx*dx + dy*dy);
-                const targetVx = (dx/dist) * (player.wandArcaneSpeed || 500);
-                const targetVy = (dy/dist) * (player.wandArcaneSpeed || 500);
-                p.vx += (targetVx - p.vx) * dt * (p.homingPower || 1) * 8;
-                p.vy += (targetVy - p.vy) * dt * (p.homingPower || 1) * 8;
-            } else {
-                p.vx *= 0.95; // Drag while idle
-                p.vy *= 0.95;
-            }
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
 
-            // Collision with boss
-            if (boss && boss.health > 0 && boss.state !== 'DYING') {
-                const bdx = (boss.x + boss.width/2) - p.x;
-                const bdy = (boss.y + boss.height/2) - p.y;
-                if (Math.hypot(bdx, bdy) < p.radius + boss.width/2) {
-                    bossTakeDamage(boss, player.damage * 0.8);
-                    spawnParticles(p.x, p.y, '#ff00ff', 10);
-                    return false;
+            // Smooth homing towards nearest target if initial delay elapsed
+            if (p.initialDelay <= 0) {
+                let target = null;
+                let minDist = 650;
+
+                if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                    const bdx = (boss.x + boss.width/2) - p.x;
+                    const bdy = (boss.y + boss.height/2) - p.y;
+                    const dist = Math.hypot(bdx, bdy);
+                    if (dist < minDist) { minDist = dist; target = boss; }
                 }
-            }
-            // Collision with room enemies
-            for (let i = 0; i < enemies.length; i++) {
-                const e = enemies[i];
-                if (e.health > 0) {
-                    const edx = (e.x + e.width/2) - p.x;
-                    const edy = (e.y + e.height/2) - p.y;
-                    if (Math.hypot(edx, edy) < p.radius + e.width/2) {
-                        e.health -= player.damage * 0.8;
-                        e.hitTimer = 0.15;
-                        spawnParticles(p.x, p.y, '#ff00ff', 10);
-                        return false;
+
+                enemies.forEach(e => {
+                    if (e.health > 0) {
+                        const edx = (e.x + e.width/2) - p.x;
+                        const edy = (e.y + e.height/2) - p.y;
+                        const dist = Math.hypot(edx, edy);
+                        if (dist < minDist) { minDist = dist; target = e; }
+                    }
+                });
+
+                if (target) {
+                    const tx = target.x + target.width/2;
+                    const ty = target.y + target.height/2;
+                    const dx = tx - p.x;
+                    const dy = ty - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 0) {
+                        const curSpeed = Math.hypot(p.vx, p.vy) || 500;
+                        p.vx += (dx / dist) * (p.homingPower || 0.8) * 600 * dt;
+                        p.vy += (dy / dist) * (p.homingPower || 0.8) * 600 * dt;
+                        const newSpeed = Math.hypot(p.vx, p.vy);
+                        if (newSpeed > 0) {
+                            p.vx = (p.vx / newSpeed) * curSpeed;
+                            p.vy = (p.vy / newSpeed) * curSpeed;
+                        }
                     }
                 }
             }
-            return p.life > 0;
+
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            // Trail particles
+            if (Math.random() < 0.5) {
+                spawnParticles(p.x, p.y, p.color || '#00ffff', 1);
+            }
+
+            // Check if bullet should explode
+            let shouldExplode = false;
+            if (p.life <= 0) shouldExplode = true;
+
+            // Platform / Wall collision check
+            for (let i = 0; i < worldObjects.length; i++) {
+                const obj = worldObjects[i];
+                if (obj.type === 'PLATFORM' && p.x > obj.x && p.x < obj.x + obj.width &&
+                    p.y > obj.y && p.y < obj.y + obj.height) {
+                    shouldExplode = true;
+                    if (obj.isBreakable) {
+                        obj.health -= 2;
+                        if (obj.health <= 0) obj.isBroken = true;
+                    }
+                    break;
+                }
+            }
+
+            // Boss collision check
+            if (!shouldExplode && boss && boss.health > 0 && boss.state !== 'DYING') {
+                const bdx = (boss.x + boss.width/2) - p.x;
+                const bdy = (boss.y + boss.height/2) - p.y;
+                if (Math.hypot(bdx, bdy) < p.radius + boss.width/2) {
+                    shouldExplode = true;
+                }
+            }
+
+            // Room Enemy collision check
+            if (!shouldExplode) {
+                for (let i = 0; i < enemies.length; i++) {
+                    const e = enemies[i];
+                    if (e.health > 0 && Math.hypot((e.x + e.width/2) - p.x, (e.y + e.height/2) - p.y) < p.radius + e.width/2) {
+                        shouldExplode = true;
+                        break;
+                    }
+                }
+            }
+
+            // Minions collision check
+            if (!shouldExplode && boss && boss.minions) {
+                boss.minions.forEach(m => {
+                    if (m.health > 0 && Math.hypot((m.x + m.width/2) - p.x, (m.y + m.height/2) - p.y) < p.radius + m.width/2) {
+                        shouldExplode = true;
+                    }
+                });
+            }
+
+            if (shouldExplode) {
+                const rad = p.explosionRadius || 80;
+                const baseDmg = player.damage * (p.damageScale || 1.3);
+
+                explosions.push({
+                    x: p.x,
+                    y: p.y,
+                    radius: 0,
+                    maxRadius: rad,
+                    life: 0.4,
+                    color: p.color || '#00ffff'
+                });
+
+                sfx.land();
+                setShake(p.tier === 3 ? 18 : (p.tier === 2 ? 10 : 5), 0.25);
+                spawnParticles(p.x, p.y, p.color || '#00ffff', p.tier === 3 ? 35 : (p.tier === 2 ? 22 : 14));
+
+                // Deal AoE Damage
+                if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                    if (Math.hypot((boss.x + boss.width/2) - p.x, (boss.y + boss.height/2) - p.y) < rad + boss.width/2) {
+                        bossTakeDamage(boss, baseDmg);
+                    }
+                }
+                enemies.forEach(e => {
+                    if (e.health > 0 && Math.hypot((e.x + e.width/2) - p.x, (e.y + e.height/2) - p.y) < rad + e.width/2) {
+                        e.health -= baseDmg;
+                        e.hitTimer = 0.2;
+                        spawnParticles(e.x + e.width/2, e.y + e.height/2, e.color, 8);
+                    }
+                });
+                if (boss && boss.minions) {
+                    boss.minions.forEach(m => {
+                        if (m.health > 0 && Math.hypot((m.x + m.width/2) - p.x, (m.y + m.height/2) - p.y) < rad + m.width/2) {
+                            m.health -= baseDmg;
+                            m.hitResonance = 0.2;
+                            spawnParticles(m.x + m.width/2, m.y + m.height/2, m.color, 8);
+                        }
+                    });
+                }
+                return false;
+            }
+
+            return true;
         }
 
         // Homing
@@ -4101,7 +5032,30 @@ function update(timestamp) {
             if (e.health <= 0) continue;
             const edx = (e.x + e.width / 2) - p.x;
             const edy = (e.y + e.height / 2) - p.y;
-            if (Math.hypot(edx, edy) < p.radius + e.width / 2) {
+            const distToEnemy = Math.hypot(edx, edy);
+
+            // Orbital Shield Check
+            if (e.type === 'ORBITAL' && e.shields) {
+                let hitShield = false;
+                const bulletAngle = Math.atan2(p.y - (e.y + e.height / 2), p.x - (e.x + e.width / 2));
+                for (let sIdx = 0; sIdx < e.shields.length; sIdx++) {
+                    const sh = e.shields[sIdx];
+                    if (sh.hp <= 0) continue;
+                    const shAngle = (e.shieldAngle || 0) + (sIdx * Math.PI * 2 / 3);
+                    let diff = Math.abs(bulletAngle - shAngle);
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    diff = Math.abs(diff);
+                    if (diff < 0.55 && distToEnemy < e.width * 0.95) {
+                        sh.hp -= player.damage * (p.damageScale || 1);
+                        spawnParticles(p.x, p.y, '#00d2ff', 10);
+                        sfx.click();
+                        hitShield = true;
+                        return false;
+                    }
+                }
+            }
+
+            if (distToEnemy < p.radius + e.width / 2) {
                 let dmg = player.damage * (p.damageScale || 1);
                 if (player.crit && Math.random() < player.crit) dmg *= 2.5;
                 e.health -= dmg;
@@ -4474,10 +5428,11 @@ function update(timestamp) {
 
         worldObjects.forEach(obj => {
             const isNPC = obj.type === 'NPC';
+            const isMannequin = obj.type === 'MANNEQUIN';
             const isLever = obj.type === 'LEVER';
             const isButton = obj.type === 'BUTTON';
             
-            if (isNPC || isLever || isButton) {
+            if (isNPC || isMannequin || isLever || isButton) {
                 const ox = (obj.currentX !== undefined) ? obj.currentX : obj.x;
                 const oy = (obj.currentY !== undefined) ? obj.currentY : obj.y;
                 const dx = (player.x + player.width/2) - (ox + obj.width/2);
@@ -4487,7 +5442,8 @@ function update(timestamp) {
                 if (dist < 100) {
                     if (!interactionCandidate || dist < interactionCandidate.dist) {
                         interactionCandidate = { obj, dist };
-                        if (isNPC) interactionType = obj.isCharlie ? "CHARLIE'S SHOP 🐔" : "TALK";
+                        if (isMannequin) interactionType = `EQUIP ${obj.className.toUpperCase()} (${obj.weaponName})`;
+                        else if (isNPC) interactionType = obj.isCharlie ? "CHARLIE'S SHOP 🐔" : "TALK";
                         else if (isLever) interactionType = channelStates[obj.channel] ? "FLIP OFF" : "FLIP ON";
                         else if (isButton) interactionType = "PUSH";
                     }
@@ -4516,7 +5472,8 @@ function update(timestamp) {
 
             if (mobileBtn) {
                 mobileBtn.style.display = 'block';
-                if (currentInteractable.isCharlie) mobileBtn.innerText = '🐔 CHARLIE';
+                if (currentInteractable.type === 'MANNEQUIN') mobileBtn.innerText = `🛡️ EQUIP ${currentInteractable.className.toUpperCase()}`;
+                else if (currentInteractable.isCharlie) mobileBtn.innerText = '🐔 CHARLIE';
                 else if (currentInteractable.type === 'NPC') mobileBtn.innerText = '💬 TALK';
                 else mobileBtn.innerText = '⚙️ USE';
             }
@@ -4535,20 +5492,100 @@ function update(timestamp) {
         
         player.coyoteCounter -= dt;
         
-        if (keys[controls.left] || touchKeys.left) {
-            player.velX -= acceleration * dt;
-            addTrail(player.x, player.y, player.width, player.height, player.color);
-        } else if (keys[controls.right] || touchKeys.right) {
-            player.velX += acceleration * dt;
-            addTrail(player.x, player.y, player.width, player.height, player.color);
+        if (player.isDashing) {
+            player.dashTimer -= dt;
+            player.velX = player.dashVx;
+            player.velY = player.dashVy;
+
+            if (Math.random() < 0.7) {
+                spawnParticles(player.x + player.width/2, player.y + player.height/2, '#00ffff', 2);
+                addTrail(player.x, player.y, player.width, player.height, '#00ffff');
+            }
+
+            player.dashHitTargets = player.dashHitTargets || [];
+
+            // Impact with Boss
+            if (boss && boss.health > 0 && boss.state !== 'DYING' && !player.dashHitTargets.includes(boss)) {
+                const pdx = (player.x + player.width/2) - (boss.x + boss.width/2);
+                const pdy = (player.y + player.height/2) - (boss.y + boss.height/2);
+                if (Math.hypot(pdx, pdy) < (player.width + boss.width)/1.8) {
+                    let dmg = player.damage;
+                    if (player.crit && Math.random() < player.crit) dmg *= 2.5;
+                    bossTakeDamage(boss, dmg);
+                    player.dashHitTargets.push(boss);
+                    sfx.click();
+                    setShake(8, 0.15);
+                    spawnParticles(boss.x + boss.width/2, boss.y + boss.height/2, '#00ffff', 15);
+                    if (player.dashExplosiveTrail) {
+                        explosions.push({ x: boss.x + boss.width/2, y: boss.y + boss.height/2, radius: 0, maxRadius: 80, life: 0.3, color: '#00ffff' });
+                    }
+                }
+            }
+
+            // Impact with Room Enemies
+            enemies.forEach(e => {
+                if (e.health > 0 && !player.dashHitTargets.includes(e)) {
+                    const pdx = (player.x + player.width/2) - (e.x + e.width/2);
+                    const pdy = (player.y + player.height/2) - (e.y + e.height/2);
+                    if (Math.hypot(pdx, pdy) < (player.width + e.width)/1.8) {
+                        let dmg = player.damage;
+                        if (player.crit && Math.random() < player.crit) dmg *= 2.5;
+                        e.health -= dmg;
+                        e.hitTimer = 0.2;
+                        player.dashHitTargets.push(e);
+                        sfx.click();
+                        spawnParticles(e.x + e.width/2, e.y + e.height/2, '#00ffff', 12);
+                        if (player.dashExplosiveTrail) {
+                            explosions.push({ x: e.x + e.width/2, y: e.y + e.height/2, radius: 0, maxRadius: 80, life: 0.3, color: '#00ffff' });
+                        }
+                    }
+                }
+            });
+
+            // Impact with Minions
+            if (boss && boss.minions) {
+                boss.minions.forEach(m => {
+                    if (m.health > 0 && !player.dashHitTargets.includes(m)) {
+                        const pdx = (player.x + player.width/2) - (m.x + m.width/2);
+                        const pdy = (player.y + player.height/2) - (m.y + m.height/2);
+                        if (Math.hypot(pdx, pdy) < (player.width + m.width)/1.8) {
+                            m.health -= player.damage;
+                            m.hitResonance = 0.2;
+                            player.dashHitTargets.push(m);
+                            spawnParticles(m.x + m.width/2, m.y + m.height/2, '#00ffff', 10);
+                        }
+                    }
+                });
+            }
+
+            if (player.dashTimer <= 0) {
+                player.isDashing = false;
+                player.velX *= 0.3;
+                player.velY *= 0.3;
+            }
         } else {
-            player.velX *= Math.pow(friction, dt);
+            const isOnGround = player.coyoteCounter > 0;
+            const accelMult = (player.weaponType === 'SPEEDSTER' && isOnGround) ? 1.30 : 1.0;
+            let maxSpeed = playerMoveSpeed;
+            if (player.weaponType === 'SPEEDSTER' && isOnGround) {
+                maxSpeed *= 1.30;
+            }
+
+            if (keys[controls.left] || touchKeys.left) {
+                player.velX -= acceleration * accelMult * dt;
+                addTrail(player.x, player.y, player.width, player.height, player.color);
+            } else if (keys[controls.right] || touchKeys.right) {
+                player.velX += acceleration * accelMult * dt;
+                addTrail(player.x, player.y, player.width, player.height, player.color);
+            } else {
+                player.velX *= Math.pow(friction, dt);
+            }
+
+            player.velY += gravity * dt;
+
+            if (player.velX > maxSpeed) player.velX = maxSpeed;
+            if (player.velX < -maxSpeed) player.velX = -maxSpeed;
         }
-
-    player.velY += gravity * dt;
-
-    if (player.velX > playerMoveSpeed) player.velX = playerMoveSpeed;
-    if (player.velX < -playerMoveSpeed) player.velX = -playerMoveSpeed;
 
     // --- 4. Y-AXIS MOVE & COLLISION ---
     player.y += player.velY * dt; 
@@ -4657,28 +5694,39 @@ function update(timestamp) {
     if (roomTransition.active) {
         roomTransition.progress += dt / roomTransition.duration;
         if (roomTransition.phase === 'OUT' && roomTransition.progress >= 1.0) {
-            if (roomTransition.nextRoomIndex > 10) {
-                nextLevel();
-                roomTransition.active = false;
-                roomTransition.phase = 'IDLE';
-                isTransitioningRoom = false;
+            const maxRooms = getMaxRoomsForFloor(currentFloor);
+            if (roomTransition.nextRoomIndex > maxRooms) {
+                if (currentFloor === 1) {
+                    currentFloor = 2;
+                    loadRoom(1, null);
+                    roomTransition.phase = 'IN';
+                    roomTransition.progress = 0;
+                    roomTransition.bannerText = "FLOOR 2: HIGH SECURITY PRISON";
+                    roomTransition.bannerSubtext = "15 ROOMS • CHARLIE'S SHOP • BETA CORE BOSS";
+                } else {
+                    nextLevel();
+                    roomTransition.active = false;
+                    roomTransition.phase = 'IDLE';
+                    isTransitioningRoom = false;
+                }
             } else {
                 loadRoom(roomTransition.nextRoomIndex, roomTransition.exitDir);
                 roomTransition.phase = 'IN';
                 roomTransition.progress = 0;
 
+                const maxForThisFloor = getMaxRoomsForFloor(currentFloor);
                 if (currentRoomType === 'STARTER') {
-                    roomTransition.bannerText = "STARTER ROOM";
+                    roomTransition.bannerText = `FLOOR ${currentFloor} - STARTER ROOM`;
                     roomTransition.bannerSubtext = "SAFE ZONE";
                 } else if (currentRoomType === 'MERCHANT') {
-                    roomTransition.bannerText = `FLOOR ${currentRoomIndex}`;
+                    roomTransition.bannerText = `FLOOR ${currentFloor} - ROOM ${currentRoomIndex}`;
                     roomTransition.bannerSubtext = "CHARLIE'S SHOP 🐔";
                 } else if (currentRoomType === 'BOSS') {
-                    roomTransition.bannerText = "FLOOR 10";
-                    roomTransition.bannerSubtext = "BOSS LAIR 🏆";
+                    roomTransition.bannerText = `FLOOR ${currentFloor} - ROOM ${maxForThisFloor}`;
+                    roomTransition.bannerSubtext = currentFloor === 1 ? "ALPHA CORE BOSS LAIR 🏆" : "BETA CORE BOSS LAIR 🏆";
                 } else {
-                    roomTransition.bannerText = `FLOOR ${currentRoomIndex}`;
-                    roomTransition.bannerSubtext = "DUNGEON ROOM";
+                    roomTransition.bannerText = `FLOOR ${currentFloor} - ROOM ${currentRoomIndex}`;
+                    roomTransition.bannerSubtext = currentFloor === 2 ? "HIGH SECURITY PRISON CELL" : "DUNGEON ROOM";
                 }
             }
         } else if (roomTransition.phase === 'IN' && roomTransition.progress >= 1.0) {
@@ -5114,6 +6162,8 @@ function draw() {
                 ctx.fillRect(-obj.width/8, -obj.height/4 - obj.height/10, obj.width/15, obj.height/15);
                 ctx.fillRect(obj.width/15, -obj.height/4 - obj.height/10, obj.width/15, obj.height/15);
             }
+        } else if (obj.type === 'MANNEQUIN') {
+            drawMannequin(ctx, obj);
         } else {
             ctx.fillRect(-obj.width / 2, -obj.height / 2, obj.width, obj.height);
         }
@@ -5797,6 +6847,114 @@ function drawRoomEnemies(ctx) {
             ctx.arc(-3, -2, 2, 0, Math.PI * 2);
             ctx.arc(3, -2, 2, 0, Math.PI * 2);
             ctx.fill();
+        } else if (e.type === 'TETHER') {
+            // Core
+            ctx.beginPath();
+            ctx.moveTo(0, -e.height / 2);
+            ctx.lineTo(e.width / 2, 0);
+            ctx.lineTo(0, e.height / 2);
+            ctx.lineTo(-e.width / 2, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Laser Line across arena
+            ctx.restore();
+            ctx.save();
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 4 + Math.sin(gameTime * 15) * 2;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ff4757';
+            ctx.beginPath();
+            if (e.laserOrientation === 'HORIZONTAL') {
+                ctx.moveTo(0, e.y + e.height / 2);
+                ctx.lineTo(canvas.width, e.y + e.height / 2);
+            } else {
+                ctx.moveTo(e.x + e.width / 2, 0);
+                ctx.lineTo(e.x + e.width / 2, canvas.height);
+            }
+            ctx.stroke();
+        } else if (e.type === 'ORBITAL') {
+            // Core
+            ctx.beginPath();
+            ctx.arc(0, 0, e.width / 2 - 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Shields
+            if (e.shields) {
+                e.shields.forEach((sh, idx) => {
+                    if (sh.hp <= 0) return;
+                    const ang = (e.shieldAngle || 0) + (idx * Math.PI * 2 / 3);
+                    const shieldRadius = 28;
+                    const sx = Math.cos(ang) * shieldRadius;
+                    const sy = Math.sin(ang) * shieldRadius;
+
+                    ctx.save();
+                    ctx.strokeStyle = '#00d2ff';
+                    ctx.lineWidth = 5;
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = '#00d2ff';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, shieldRadius, ang - 0.4, ang + 0.4);
+                    ctx.stroke();
+                    ctx.restore();
+                });
+            }
+        } else if (e.type === 'HEX_SPLITTER') {
+            // Hexagon brawler
+            const sides = 6;
+            const r = e.width / 2;
+            ctx.beginPath();
+            for (let s = 0; s < sides; s++) {
+                const a = (s / sides) * Math.PI * 2;
+                const hx = Math.cos(a) * r;
+                const hy = Math.sin(a) * r;
+                if (s === 0) ctx.moveTo(hx, hy);
+                else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.arc(-6, -4, 4, 0, Math.PI * 2);
+            ctx.arc(6, -4, 4, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'HEX_SHARD') {
+            ctx.beginPath();
+            ctx.moveTo(0, -e.height / 2);
+            ctx.lineTo(e.width / 2, 0);
+            ctx.lineTo(0, e.height / 2);
+            ctx.lineTo(-e.width / 2, 0);
+            ctx.closePath();
+            ctx.fill();
+        } else if (e.type === 'SPARK') {
+            ctx.beginPath();
+            ctx.arc(0, 0, e.width / 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let k = 0; k < 4; k++) {
+                const ka = (k / 4) * Math.PI * 2 + gameTime * 20;
+                ctx.moveTo(Math.cos(ka) * (e.width/2), Math.sin(ka) * (e.width/2));
+                ctx.lineTo(Math.cos(ka) * (e.width/2 + 8), Math.sin(ka) * (e.width/2 + 8));
+            }
+            ctx.stroke();
         }
 
         ctx.restore();

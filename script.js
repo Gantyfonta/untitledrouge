@@ -246,6 +246,11 @@ const BETA_PHASES = [
     { threshold: 0.5, attacks: ['TRIPLE_SHOT', 'MINES', 'SPIRAL'] }
 ];
 
+const GAMMA_PHASES = [
+    { threshold: 1.0, attacks: ['BURST', 'TRIPLE_SHOT', 'SPIRAL'] },
+    { threshold: 0.6, attacks: ['BEAM_PREP', 'SPIRAL', 'RING_SHOCK', 'METEOR_SHOWER'] }
+];
+
 const DELTA_PHASES = [
     { threshold: 1.0, attacks: ['CHARGE', 'TRIPLE_SHOT'] },
     { threshold: 0.5, attacks: ['CHARGE', 'TRIPLE_SHOT', 'BEAM_PREP'] }
@@ -291,6 +296,7 @@ const MU_PHASES = [
 const BOSS_DATA = [
     { name: 'ALPHA CORE', color: '#ff4757', phases: ALPHA_PHASES, spawnX: 600 },
     { name: 'BETA CORE', color: '#2ecc71', phases: BETA_PHASES, spawnX: 200 },
+    { name: 'GAMMA CORE', color: '#ff0055', phases: GAMMA_PHASES, spawnX: 400 },
     { name: 'SIGMA CORE', color: '#e67e22', phases: SIGMA_PHASES, spawnX: 700 },
     { name: 'DELTA CORE', color: '#3498db', phases: DELTA_PHASES, spawnX: 500 },
     { name: 'RHO CORE', color: '#1abc9c', phases: RHO_PHASES, spawnX: 100 },
@@ -318,6 +324,9 @@ let screenShake = 0;
 let shakeTime = 0;
 let lavaTimer = 0;
 let lavaFlash = 0;
+let heatWaveTimer = 0;
+let isHeatWaveActive = false;
+let heatWaveDuration = 0;
 
 function spawnParticles(x, y, color, count = 10) {
     for (let i = 0; i < count; i++) {
@@ -1992,6 +2001,7 @@ let charlieRoomFloor2 = 13;
 function getMaxRoomsForFloor(floor) {
     if (floor === 1) return 10;
     if (floor === 2) return 15;
+    if (floor === 3) return 12;
     return 10;
 }
 
@@ -2002,7 +2012,96 @@ function spawnRoomEnemies(objects) {
     const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 70);
     if (platforms.length === 0) return;
 
-    if (currentFloor === 2) {
+    if (currentFloor === 3) {
+        // Floor 3 Overclocked Reactor - Bullet Hell Synergy
+        // Shockwave Brutes, Diamond Sentries, Barricades, Phantoms, Tri-Darts
+        const floor3Types = ['SHOCKWAVE_BRUTE', 'DIAMOND_SENTRY', 'BARRICADE', 'PHANTOM', 'TRI_DART'];
+        const count = Math.min(8, Math.max(5, Math.floor(4 + currentRoomIndex * 0.35 + Math.random() * 2)));
+
+        for (let i = 0; i < count; i++) {
+            const plat = platforms[Math.floor(Math.random() * platforms.length)];
+            let type;
+            if (i === 0) type = 'SHOCKWAVE_BRUTE';
+            else if (i === 1) type = 'DIAMOND_SENTRY';
+            else if (i === 2) type = 'BARRICADE';
+            else type = floor3Types[Math.floor(Math.random() * floor3Types.length)];
+
+            let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
+            let spawnY = plat.y - 35;
+
+            if (type === 'SHOCKWAVE_BRUTE') {
+                enemies.push({
+                    id: i,
+                    type: 'SHOCKWAVE_BRUTE',
+                    x: spawnX,
+                    y: Math.max(60, spawnY - 20),
+                    width: 44,
+                    height: 44,
+                    health: 55 + currentRoomIndex * 4,
+                    maxHealth: 55 + currentRoomIndex * 4,
+                    color: '#ff0055',
+                    chargeTimer: 0,
+                    hitTimer: 0
+                });
+            } else if (type === 'DIAMOND_SENTRY') {
+                enemies.push({
+                    id: i,
+                    type: 'DIAMOND_SENTRY',
+                    x: spawnX,
+                    y: Math.max(50, spawnY - 50),
+                    width: 32,
+                    height: 32,
+                    health: 35 + currentRoomIndex * 3,
+                    maxHealth: 35 + currentRoomIndex * 3,
+                    color: '#e74c3c',
+                    fireTimer: 0,
+                    hitTimer: 0
+                });
+            } else if (type === 'BARRICADE') {
+                enemies.push({
+                    id: i,
+                    type: 'BARRICADE',
+                    x: spawnX,
+                    y: plat.y - 50,
+                    width: 30,
+                    height: 50,
+                    health: 80 + currentRoomIndex * 5,
+                    maxHealth: 80 + currentRoomIndex * 5,
+                    color: '#ffffff',
+                    hitTimer: 0
+                });
+            } else if (type === 'PHANTOM') {
+                enemies.push({
+                    id: i,
+                    type: 'PHANTOM',
+                    x: spawnX,
+                    y: Math.max(50, spawnY - 40),
+                    width: 28,
+                    height: 28,
+                    health: 30 + currentRoomIndex * 3,
+                    maxHealth: 30 + currentRoomIndex * 3,
+                    color: '#ff00ff',
+                    teleTimer: 0,
+                    hitTimer: 0
+                });
+            } else if (type === 'TRI_DART') {
+                enemies.push({
+                    id: i,
+                    type: 'TRI_DART',
+                    x: spawnX,
+                    y: Math.max(40, spawnY - 70),
+                    width: 22,
+                    height: 22,
+                    vx: (Math.random() - 0.5) * 160,
+                    vy: (Math.random() - 0.5) * 160,
+                    health: 18 + currentRoomIndex * 2,
+                    maxHealth: 18 + currentRoomIndex * 2,
+                    color: '#ff7675',
+                    hitTimer: 0
+                });
+            }
+        }
+    } else if (currentFloor === 2) {
         // Floor 2 High Security Prison Enemy Synergy
         // Synergy: Tethers restrict movement, Sparks & Hex-Splitters fill restricted zones, Orbitals require precise aim
         const floor2Types = ['TETHER', 'ORBITAL', 'HEX_SPLITTER', 'SPARK'];
@@ -2302,8 +2401,8 @@ function loadRoom(roomIndex, cameFromDir = null) {
         worldObjects = piece.buildObjects(entranceDoorDir);
         positionPlayerAtEntrance(entranceDoorDir);
 
-        // Spawn Boss in Boss Room! (Floor 1: Alpha Core, Floor 2: Beta Core)
-        const bossIndex = currentFloor === 1 ? 0 : 1;
+        // Spawn Boss in Boss Room! (Floor 1: Alpha Core, Floor 2: Beta Core, Floor 3: Gamma Core)
+        const bossIndex = currentFloor === 1 ? 0 : (currentFloor === 2 ? 1 : 2);
         boss = createBoss(bossIndex);
     } else {
         // Intermediary rooms
@@ -2313,6 +2412,13 @@ function loadRoom(roomIndex, cameFromDir = null) {
         if (isInfiniteMode) {
             if (Math.random() < 0.15) {
                 currentRoomType = 'MERCHANT';
+            } else {
+                currentRoomType = 'STANDARD';
+            }
+        } else if (currentFloor === 3) {
+            if (currentRoomIndex === 9 || currentRoomIndex === 10) {
+                currentRoomType = 'MERCHANT';
+                merchantSpawnedThisRun = true;
             } else {
                 currentRoomType = 'STANDARD';
             }
@@ -3582,10 +3688,24 @@ updateSettingsUI();
 function updateEnemies(dt) {
     if (gameState !== 'PLAYING' || dialogueActive) return;
 
+    const projSpeedMult = isHeatWaveActive ? 1.8 : 1.0;
+
     // Update enemy projectiles
     enemyProjectiles = enemyProjectiles.filter(p => {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        if (p.type === 'SHOCKWAVE_RING') {
+            p.radius += p.speed * projSpeedMult * dt;
+            if (player.health > 0) {
+                const dist = Math.hypot((player.x + player.width / 2) - p.x, (player.y + player.height / 2) - p.y);
+                if (Math.abs(dist - p.radius) < 14 + player.width / 2) {
+                    playerTakeDamage();
+                    spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff0055', 10);
+                }
+            }
+            return p.radius <= p.maxRadius;
+        }
+
+        p.x += p.vx * projSpeedMult * dt;
+        p.y += p.vy * projSpeedMult * dt;
         p.life -= dt;
 
         // Platform collision
@@ -3732,6 +3852,93 @@ function updateEnemies(dt) {
                 });
                 sfx.click();
             }
+        } else if (e.type === 'SHOCKWAVE_BRUTE') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                        }
+                    }
+                }
+            });
+            e.chargeTimer = (e.chargeTimer || 0) + dt;
+            if (e.chargeTimer >= 2.4) {
+                e.chargeTimer = 0;
+                enemyProjectiles.push({
+                    type: 'SHOCKWAVE_RING',
+                    x: e.x + e.width / 2,
+                    y: e.y + e.height / 2,
+                    radius: 10,
+                    maxRadius: 280,
+                    speed: 240,
+                    color: '#ff0055'
+                });
+                setShake(8, 0.2);
+                sfx.portal();
+            }
+        } else if (e.type === 'DIAMOND_SENTRY') {
+            e.fireTimer = (e.fireTimer || 0) + dt;
+            if (e.fireTimer >= 2.0) {
+                e.fireTimer = 0;
+                const angles = [0, Math.PI/2, Math.PI, Math.PI*1.5, Math.PI/4, Math.PI*3/4, Math.PI*5/4, Math.PI*7/4];
+                angles.forEach(ang => {
+                    enemyProjectiles.push({
+                        x: e.x + e.width / 2,
+                        y: e.y + e.height / 2,
+                        vx: Math.cos(ang) * 180,
+                        vy: Math.sin(ang) * 180,
+                        radius: 7,
+                        life: 4.0,
+                        color: '#ff0055'
+                    });
+                });
+                sfx.click();
+            }
+        } else if (e.type === 'BARRICADE') {
+            e.vy += gravity * dt;
+            e.y += e.vy * dt;
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (e.x + e.width > obj.currentX && e.x < obj.currentX + obj.width) {
+                        if (e.vy >= 0 && e.y + e.height >= obj.currentY && e.y + e.height - e.vy * dt <= obj.currentY + 14) {
+                            e.y = obj.currentY - e.height;
+                            e.vy = 0;
+                        }
+                    }
+                }
+            });
+        } else if (e.type === 'PHANTOM') {
+            e.teleTimer = (e.teleTimer || 0) + dt;
+            if (e.teleTimer >= 2.8) {
+                e.teleTimer = 0;
+                e.x = Math.max(40, Math.min(canvas.width - 70, player.x + (Math.random() < 0.5 ? -90 : 90)));
+                e.y = player.y - 15;
+                spawnParticles(e.x + e.width / 2, e.y + e.height / 2, '#ff00ff', 12);
+                const dx = (player.x + player.width/2) - (e.x + e.width/2);
+                const dy = (player.y + player.height/2) - (e.y + e.height/2);
+                const ang = Math.atan2(dy, dx);
+                for (let k = -1; k <= 1; k++) {
+                    enemyProjectiles.push({
+                        x: e.x + e.width / 2,
+                        y: e.y + e.height / 2,
+                        vx: Math.cos(ang + k * 0.25) * 360,
+                        vy: Math.sin(ang + k * 0.25) * 360,
+                        radius: 6,
+                        life: 3.0,
+                        color: '#ff00ff'
+                    });
+                }
+                sfx.portal();
+            }
+        } else if (e.type === 'TRI_DART') {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (e.x < 15 || e.x > canvas.width - 35) e.vx *= -1;
+            if (e.y < 15 || e.y > canvas.height - 35) e.vy *= -1;
         } else if (e.type === 'HEX_SPLITTER') {
             e.vy += gravity * dt;
             e.y += e.vy * dt;
@@ -3866,6 +4073,27 @@ function update(timestamp) {
 
     if (dt > 0.1) dt = 0.1;
     gameTime += dt * 2; 
+
+    if (currentFloor === 3) {
+        heatWaveTimer += dt;
+        if (isHeatWaveActive) {
+            heatWaveDuration -= dt;
+            if (heatWaveDuration <= 0) {
+                isHeatWaveActive = false;
+                heatWaveTimer = 0;
+            }
+        } else {
+            if (heatWaveTimer >= 10.0) {
+                isHeatWaveActive = true;
+                heatWaveDuration = 3.5;
+                setShake(10, 0.4);
+                sfx.portal();
+            }
+        }
+    } else {
+        isHeatWaveActive = false;
+        heatWaveTimer = 0;
+    }
 
     // Update Room Enemies
     updateEnemies(dt);
@@ -4382,9 +4610,12 @@ function update(timestamp) {
                     if (currentFloor === 1) {
                         roomTransition.bannerText = "ALPHA CORE DEFEATED!";
                         roomTransition.bannerSubtext = "ENTER THE OPEN DOOR TO ASCEND TO FLOOR 2 🚪";
-                    } else {
+                    } else if (currentFloor === 2) {
                         roomTransition.bannerText = "BETA CORE DEFEATED!";
-                        roomTransition.bannerSubtext = "ENTER THE OPEN DOOR TO COMPLETE THE PRISON ESCAPE 🏆";
+                        roomTransition.bannerSubtext = "ENTER THE OPEN DOOR TO ASCEND TO FLOOR 3 🔥";
+                    } else {
+                        roomTransition.bannerText = "GAMMA CORE DEFEATED!";
+                        roomTransition.bannerSubtext = "YOU HAVE ESCAPED THE OVERCLOCKED REACTOR! 🏆";
                     }
 
                     for (let i = 0; i < 15; i++) {
@@ -5703,6 +5934,13 @@ function update(timestamp) {
                     roomTransition.progress = 0;
                     roomTransition.bannerText = "FLOOR 2: HIGH SECURITY PRISON";
                     roomTransition.bannerSubtext = "15 ROOMS • CHARLIE'S SHOP • BETA CORE BOSS";
+                } else if (currentFloor === 2) {
+                    currentFloor = 3;
+                    loadRoom(1, null);
+                    roomTransition.phase = 'IN';
+                    roomTransition.progress = 0;
+                    roomTransition.bannerText = "FLOOR 3: THE OVERCLOCKED REACTOR 🔥";
+                    roomTransition.bannerSubtext = "12 ROOMS • HEAT WAVES • BULLET HELL • GAMMA CORE";
                 } else {
                     nextLevel();
                     roomTransition.active = false;
@@ -5723,10 +5961,10 @@ function update(timestamp) {
                     roomTransition.bannerSubtext = "CHARLIE'S SHOP 🐔";
                 } else if (currentRoomType === 'BOSS') {
                     roomTransition.bannerText = `FLOOR ${currentFloor} - ROOM ${maxForThisFloor}`;
-                    roomTransition.bannerSubtext = currentFloor === 1 ? "ALPHA CORE BOSS LAIR 🏆" : "BETA CORE BOSS LAIR 🏆";
+                    roomTransition.bannerSubtext = currentFloor === 1 ? "ALPHA CORE BOSS LAIR 🏆" : (currentFloor === 2 ? "BETA CORE BOSS LAIR 🏆" : "GAMMA CORE BOSS LAIR 🏆");
                 } else {
                     roomTransition.bannerText = `FLOOR ${currentFloor} - ROOM ${currentRoomIndex}`;
-                    roomTransition.bannerSubtext = currentFloor === 2 ? "HIGH SECURITY PRISON CELL" : "DUNGEON ROOM";
+                    roomTransition.bannerSubtext = currentFloor === 3 ? "OVERCLOCKED REACTOR CELL 🔥" : (currentFloor === 2 ? "HIGH SECURITY PRISON CELL" : "DUNGEON ROOM");
                 }
             }
         } else if (roomTransition.phase === 'IN' && roomTransition.progress >= 1.0) {
@@ -5986,7 +6224,7 @@ function draw() {
     ctx.save();
     
     // Background Grid
-    ctx.fillStyle = "#111";
+    ctx.fillStyle = currentFloor === 3 ? "#0f0206" : "#111";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Draw Room Exit/Entrance Doors
@@ -6010,20 +6248,52 @@ function draw() {
         ctx.globalAlpha = 1;
     }
     
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
-    ctx.lineWidth = 1;
+    // Grid rendering with Floor 3 pulsing and heat wave warp
+    if (currentFloor === 3) {
+        ctx.strokeStyle = isHeatWaveActive ? "rgba(255, 0, 255, 0.4)" : "rgba(255, 0, 85, 0.18)";
+        ctx.lineWidth = isHeatWaveActive ? 2 : 1;
+        ctx.shadowBlur = isHeatWaveActive ? 15 : 0;
+        ctx.shadowColor = '#ff0055';
+    } else {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+        ctx.lineWidth = 1;
+        ctx.shadowBlur = 0;
+    }
+
     const gridSize = 40;
+    const warpAmt = (currentFloor === 3) ? (isHeatWaveActive ? 8 : 3) : 0;
+
     for (let x = 0; x < canvas.width; x += gridSize) {
+        const warpX = warpAmt ? Math.sin(gameTime * 6 + x * 0.04) * warpAmt : 0;
         ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
+        ctx.moveTo(x + warpX, 0);
+        ctx.lineTo(x - warpX, canvas.height);
         ctx.stroke();
     }
     for (let y = 0; y < canvas.height; y += gridSize) {
+        const warpY = warpAmt ? Math.cos(gameTime * 6 + y * 0.04) * warpAmt : 0;
         ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
+        ctx.moveTo(0, y + warpY);
+        ctx.lineTo(canvas.width, y - warpY);
         ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+
+    // Heat wave active screen overlay & warning banner
+    if (currentFloor === 3 && isHeatWaveActive) {
+        ctx.fillStyle = "rgba(255, 0, 85, 0.12)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        ctx.fillStyle = '#ff0055';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff0055';
+        const pulseAlpha = 0.7 + Math.sin(gameTime * 15) * 0.3;
+        ctx.globalAlpha = pulseAlpha;
+        ctx.fillText("🔥 HEAT WAVE ACTIVE — PROJECTILES 1.8x SPEED! 🔥", canvas.width / 2, 28);
+        ctx.restore();
     }
 
     // Apply Shake
@@ -6769,12 +7039,22 @@ function drawRoomEnemies(ctx) {
     // Draw enemy projectiles
     enemyProjectiles.forEach(p => {
         ctx.save();
-        ctx.fillStyle = p.color || '#9b59b6';
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = p.color || '#9b59b6';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.type === 'SHOCKWAVE_RING') {
+            ctx.strokeStyle = p.color || '#ff0055';
+            ctx.lineWidth = isHeatWaveActive ? 6 : 4;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = p.color || '#ff0055';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = p.color || '#9b59b6';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = p.color || '#9b59b6';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     });
 
@@ -6955,6 +7235,84 @@ function drawRoomEnemies(ctx) {
                 ctx.lineTo(Math.cos(ka) * (e.width/2 + 8), Math.sin(ka) * (e.width/2 + 8));
             }
             ctx.stroke();
+        } else if (e.type === 'SHOCKWAVE_BRUTE') {
+            ctx.fillRect(-e.width / 2, -e.height / 2, e.width, e.height);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-e.width / 2, -e.height / 2, e.width, e.height);
+
+            const pulse = Math.abs(Math.sin(gameTime * 8)) * 6;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 8 + pulse, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'DIAMOND_SENTRY') {
+            ctx.save();
+            ctx.rotate(gameTime * 3);
+            ctx.beginPath();
+            ctx.moveTo(0, -e.height / 2);
+            ctx.lineTo(e.width / 2, 0);
+            ctx.lineTo(0, e.height / 2);
+            ctx.lineTo(-e.width / 2, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        } else if (e.type === 'BARRICADE') {
+            ctx.fillRect(-e.width / 2, -e.height / 2, e.width, e.height);
+            ctx.strokeStyle = '#333333';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(-e.width / 2, -e.height / 2, e.width, e.height);
+
+            ctx.beginPath();
+            ctx.moveTo(-e.width / 2, -e.height / 2);
+            ctx.lineTo(e.width / 2, e.height / 2);
+            ctx.moveTo(e.width / 2, -e.height / 2);
+            ctx.lineTo(-e.width / 2, e.height / 2);
+            ctx.stroke();
+
+            if (e.health < e.maxHealth) {
+                const hpPct = Math.max(0, e.health / e.maxHealth);
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(-e.width / 2, -e.height / 2 - 10, e.width, 5);
+                ctx.fillStyle = '#2ecc71';
+                ctx.fillRect(-e.width / 2, -e.height / 2 - 10, e.width * hpPct, 5);
+            }
+        } else if (e.type === 'PHANTOM') {
+            ctx.globalAlpha = 0.7 + Math.sin(gameTime * 15) * 0.3;
+            ctx.beginPath();
+            ctx.arc(0, -4, e.width / 2, Math.PI, 0, false);
+            ctx.lineTo(e.width / 2, e.height / 2);
+            ctx.lineTo(0, e.height / 3);
+            ctx.lineTo(-e.width / 2, e.height / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-4, -4, 3, 0, Math.PI * 2);
+            ctx.arc(4, -4, 3, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'TRI_DART') {
+            const ang = Math.atan2(e.vy, e.vx);
+            ctx.save();
+            ctx.rotate(ang + Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(0, -e.height / 2);
+            ctx.lineTo(e.width / 2, e.height / 2);
+            ctx.lineTo(0, e.height / 4);
+            ctx.lineTo(-e.width / 2, e.height / 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
         }
 
         ctx.restore();

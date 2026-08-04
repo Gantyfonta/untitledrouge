@@ -207,6 +207,7 @@ class SoundEngine {
     death() { this.play(200, 0.4, 'sawtooth', 0.1); }
     portal() { this.play(800, 0.2, 'square', 0.06); }
     click() { this.play(1000, 0.05, 'sine', 0.1, false); }
+    shoot() { this.play(600, 0.08, 'sawtooth', 0.08); }
     heal() {
         const notes = [400, 600, 800, 1200];
         notes.forEach((f, i) => {
@@ -218,6 +219,9 @@ class SoundEngine {
         notes.forEach((f, i) => {
             setTimeout(() => this.play(f, 0.3, 'sine', 0.1), i * 100);
         });
+    }
+    bossExplode() {
+        this.play(120, 0.45, 'sawtooth', 0.2);
     }
 }
 const sfx = new SoundEngine();
@@ -1053,6 +1057,38 @@ function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE', o
         ctx.beginPath();
         ctx.arc(x + w * 0.5, y + h * 0.7, w * 0.12, 0, Math.PI * 2);
         ctx.fill();
+    } else if (outfitStyle === 'DARK_ROBE') {
+        ctx.fillStyle = '#2d132c';
+        ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.7, h * 0.58);
+        ctx.fillStyle = '#a29bfe';
+        ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.08, h * 0.58);
+        ctx.fillRect(x + w * 0.77, y + h * 0.4, w * 0.08, h * 0.58);
+        ctx.fillStyle = '#8e44ad';
+        ctx.beginPath();
+        ctx.arc(x + w * 0.5, y + h * 0.7, w * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (outfitStyle === 'TUXEDO_CAPE') {
+        ctx.fillStyle = '#111111';
+        ctx.fillRect(x + w * 0.15, y + h * 0.4, w * 0.7, h * 0.55);
+        ctx.fillStyle = '#ff4757';
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.1, y + h * 0.45);
+        ctx.lineTo(x - w * 0.1, y + h * 0.95);
+        ctx.lineTo(x + w * 0.3, y + h * 0.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.9, y + h * 0.45);
+        ctx.lineTo(x + w * 1.1, y + h * 0.95);
+        ctx.lineTo(x + w * 0.7, y + h * 0.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.35, y + h * 0.4);
+        ctx.lineTo(x + w * 0.5, y + h * 0.65);
+        ctx.lineTo(x + w * 0.65, y + h * 0.4);
+        ctx.fill();
     }
 
     // --- HATS ---
@@ -1124,6 +1160,16 @@ function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE', o
                 ctx.beginPath(); ctx.moveTo(x + (i*w/2.5), y); ctx.lineTo(x + (i*w/2.5) + w*0.1, y - h*0.3);
                 ctx.lineTo(x + (i*w/2.5) + w*0.2, y); ctx.fill();
             }
+        } else if (hatStyle === 'SKELETON_HOOD') {
+            ctx.fillStyle = '#2d132c';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y + h * 0.05, w * 0.55, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(x, y - h * 0.05, w, h * 0.15);
+            ctx.fillStyle = '#a29bfe';
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y - h * 0.1, w * 0.15, 0, Math.PI * 2);
+            ctx.fill();
         }
     }
 
@@ -1223,6 +1269,49 @@ function drawPlayerAvatar(ctx, x, y, w, h, color, eyeStyle, hatStyle = 'NONE', o
             ctx.lineTo(wx + 2, wy - h * 0.1);
             ctx.closePath();
             ctx.fill();
+        } else if (weaponType === 'NECROMANCER') {
+            ctx.fillStyle = flourishStyle === 'VOID_DARK' ? '#8e44ad' : '#2c3e50';
+            ctx.fillRect(wx - 1, wy - h * 0.5, w * 0.12, h * 0.9);
+            ctx.fillStyle = flourishStyle === 'GOLDEN' ? '#f1c40f' : '#a29bfe';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.beginPath();
+            ctx.arc(wx, wy - h * 0.55, w * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        } else if (weaponType === 'VAMPIRE') {
+            ctx.fillStyle = flourishStyle === 'INFERNO' ? '#ff4757' : '#c0392b';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#ff4757';
+            ctx.fillRect(wx - 2, wy - h * 0.2, w * 0.1, h * 0.5);
+            ctx.fillRect(wx + 2, wy - h * 0.3, w * 0.1, h * 0.6);
+            ctx.fillRect(wx + 6, wy - h * 0.2, w * 0.1, h * 0.5);
+            ctx.shadowBlur = 0;
+        } else if (weaponType === 'GLITCH') {
+            ctx.fillStyle = '#00ffcc';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#ff00ff';
+            ctx.fillRect(wx - 2, wy - 6, 10, 10);
+            ctx.fillStyle = '#ff00ff';
+            ctx.fillRect(wx, wy - 4, 6, 6);
+            ctx.shadowBlur = 0;
+        } else if (weaponType === 'AEGIS') {
+            ctx.fillStyle = '#f1c40f';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#f1c40f';
+            ctx.fillRect(wx - 2, wy - h * 0.4, w * 0.3, h * 0.7);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(wx + 1, wy - h * 0.2, w * 0.1, h * 0.3);
+            ctx.shadowBlur = 0;
+        } else if (weaponType === 'HYPNOTIST') {
+            ctx.fillStyle = '#fd79a8';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#fd79a8';
+            ctx.fillRect(wx, wy - h * 0.4, 3, h * 0.8);
+            ctx.beginPath();
+            ctx.arc(wx + 1, wy - h * 0.45, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
         }
 
         // Render Flourish Particles & Sparkles
@@ -1339,6 +1428,49 @@ function drawMannequin(ctx, obj) {
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
+    } else if (obj.weaponType === 'NECROMANCER') {
+        ctx.fillStyle = '#2c3e50';
+        ctx.fillRect(-2, -12, 4, 22);
+        ctx.fillStyle = '#a29bfe';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#a29bfe';
+        ctx.beginPath();
+        ctx.arc(0, -12, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    } else if (obj.weaponType === 'VAMPIRE') {
+        ctx.fillStyle = '#ff4757';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff4757';
+        for (let c = -1; c <= 1; c++) {
+            ctx.fillRect(c * 4 - 1, -12, 2, 14);
+        }
+        ctx.shadowBlur = 0;
+    } else if (obj.weaponType === 'GLITCH') {
+        ctx.fillStyle = '#00ffcc';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#00ffcc';
+        ctx.fillRect(-6, -6, 12, 12);
+        ctx.fillStyle = '#ff00ff';
+        ctx.fillRect(-3, -3, 6, 6);
+        ctx.shadowBlur = 0;
+    } else if (obj.weaponType === 'AEGIS') {
+        ctx.fillStyle = '#f1c40f';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#f1c40f';
+        ctx.fillRect(-6, -10, 12, 20);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-2, -6, 4, 12);
+        ctx.shadowBlur = 0;
+    } else if (obj.weaponType === 'HYPNOTIST') {
+        ctx.fillStyle = '#fd79a8';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#fd79a8';
+        ctx.fillRect(-2, -12, 4, 22);
+        ctx.beginPath();
+        ctx.arc(0, -12, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
     }
     ctx.restore();
 
@@ -1370,29 +1502,73 @@ function equipClass(obj) {
     localStorage.setItem('playerOutfit', obj.outfitStyle);
     localStorage.setItem('playerColor', obj.color);
 
-    // Apply weapon specific baseline stats
+    // Reset special mechanics
+    player.hasChargeShot = false;
+    player.isDashing = false;
+
+    // Apply weapon & class specific baseline stats and Max HP
     if (player.weaponType === 'SWORD') {
+        player.maxHealth = 14;
         player.damage = 25;
         PLAYER_FIRE_RATE = 0.4;
     } else if (player.weaponType === 'BOOMERANG') {
+        player.maxHealth = 11;
         player.damage = player.boomerangDamage || 20;
         PLAYER_FIRE_RATE = 1.0; 
     } else if (player.weaponType === 'GRENADE') {
+        player.maxHealth = 13;
         player.damage = player.grenadeDamage || 40;
         PLAYER_FIRE_RATE = 1.2;
     } else if (player.weaponType === 'WAND') {
+        player.maxHealth = 10;
         player.damage = 25;
         PLAYER_FIRE_RATE = 0.35;
         player.hasChargeShot = true;
         player.chargeSpeed = 1.2;
     } else if (player.weaponType === 'SPEEDSTER') {
+        player.maxHealth = 12;
         player.damage = 35;
         PLAYER_FIRE_RATE = 0.5;
         player.dashSpeed = 1000;
-    } else { // GUN / Pistol
+    } else if (player.weaponType === 'NECROMANCER') {
+        player.maxHealth = 14;
+        player.damage = 18;
+        PLAYER_FIRE_RATE = 0.75; // Drastically reduced fire rate compared to Gangster (0.25)
+        player.hasChargeShot = true;
+        player.chargeSpeed = 1.0;
+        player.souls = 0;
+        player.maxSouls = player.maxSouls || 5;
+        player.soulsPerKill = player.soulsPerKill || 1;
+    } else if (player.weaponType === 'VAMPIRE') {
+        player.maxHealth = 16;
+        player.damage = 28;
+        PLAYER_FIRE_RATE = 0.38;
+    } else if (player.weaponType === 'GLITCH') {
+        player.maxHealth = 15;
+        player.damage = 20;
+        PLAYER_FIRE_RATE = 0.3;
+        player.isGlitch = true;
+        player.glitchTimer = 10.0;
+    } else if (player.weaponType === 'AEGIS') {
+        player.maxHealth = 18;
+        player.damage = 22;
+        PLAYER_FIRE_RATE = 0.35;
+        player.isShielding = false;
+        player.heldProjectiles = [];
+        player.heldMobs = [];
+    } else if (player.weaponType === 'HYPNOTIST') {
+        player.maxHealth = 12;
+        player.damage = 25;
+        PLAYER_FIRE_RATE = 0.45;
+        player.possessedForm = null;
+    } else { // GUN / Pistol (Gangster)
+        player.maxHealth = 10;
         player.damage = 10;
         PLAYER_FIRE_RATE = 0.25;
     }
+
+    player.health = player.maxHealth;
+    updateHealthUI();
 
     sfx.win();
     setShake(6, 0.15);
@@ -1598,17 +1774,22 @@ const ROOM_PUZZLE_PIECES = [
         validEntrances: [null],
         getExits: () => ['right'],
         buildObjects: () => [
-            // Starter room platforms for 6 class mannequins
-            { x: 30, y: 290, width: 100, height: 16, type: 'PLATFORM' },
-            { x: 150, y: 290, width: 100, height: 16, type: 'PLATFORM' },
-            { x: 270, y: 290, width: 100, height: 16, type: 'PLATFORM' },
-            { x: 390, y: 290, width: 100, height: 16, type: 'PLATFORM' },
-            { x: 510, y: 290, width: 100, height: 16, type: 'PLATFORM' },
-            { x: 630, y: 290, width: 100, height: 16, type: 'PLATFORM' },
+            // Starter room platforms for 11 class mannequins
+            { x: 10, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 80, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 150, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 220, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 290, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 360, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 430, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 500, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 570, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 640, y: 290, width: 65, height: 16, type: 'PLATFORM' },
+            { x: 710, y: 290, width: 65, height: 16, type: 'PLATFORM' },
 
             // Class Selection Mannequins
             {
-                x: 60, y: 230, width: 40, height: 60,
+                x: 22, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'GANGSTER',
                 className: 'Gangster',
@@ -1621,7 +1802,7 @@ const ROOM_PUZZLE_PIECES = [
                 description: 'Pistol, Fedora & Suit'
             },
             {
-                x: 180, y: 230, width: 40, height: 60,
+                x: 92, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'KNIGHT',
                 className: 'Knight',
@@ -1634,7 +1815,7 @@ const ROOM_PUZZLE_PIECES = [
                 description: 'Sword & Suit of Armor'
             },
             {
-                x: 300, y: 230, width: 40, height: 60,
+                x: 162, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'SCOUT',
                 className: 'Scout',
@@ -1647,7 +1828,7 @@ const ROOM_PUZZLE_PIECES = [
                 description: 'Boomerang & Hunter Garb'
             },
             {
-                x: 420, y: 230, width: 40, height: 60,
+                x: 232, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'SOLDIER',
                 className: 'Soldier',
@@ -1660,7 +1841,7 @@ const ROOM_PUZZLE_PIECES = [
                 description: 'Grenade & Combat Gear'
             },
             {
-                x: 540, y: 230, width: 40, height: 60,
+                x: 302, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'MAGE',
                 className: 'Mage',
@@ -1673,7 +1854,7 @@ const ROOM_PUZZLE_PIECES = [
                 description: 'Wand & Wizard Hat'
             },
             {
-                x: 660, y: 230, width: 40, height: 60,
+                x: 372, y: 230, width: 40, height: 60,
                 type: 'MANNEQUIN',
                 classId: 'SPEEDSTER',
                 className: 'Speedster',
@@ -1684,6 +1865,71 @@ const ROOM_PUZZLE_PIECES = [
                 color: '#1abc9c',
                 accentColor: '#00ffff',
                 description: '+30% Ground Speed & Invincible Dash'
+            },
+            {
+                x: 442, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'NECROMANCER',
+                className: 'Necromancer',
+                weaponType: 'NECROMANCER',
+                weaponName: 'Soul Staff',
+                hatStyle: 'SKELETON_HOOD',
+                outfitStyle: 'DARK_ROBE',
+                color: '#8e44ad',
+                accentColor: '#a29bfe',
+                description: 'Stores Enemy Souls & Summons Skeletons'
+            },
+            {
+                x: 512, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'VAMPIRE',
+                className: 'Vampire',
+                weaponType: 'VAMPIRE',
+                weaponName: 'Blood Claws',
+                hatStyle: 'TOPHAT',
+                outfitStyle: 'TUXEDO_CAPE',
+                color: '#c0392b',
+                accentColor: '#ff4757',
+                description: 'Guaranteed Life Leach Melee Attacks'
+            },
+            {
+                x: 582, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'GLITCH',
+                className: 'The Glitch',
+                weaponType: 'GLITCH',
+                weaponName: 'Glitch Core',
+                hatStyle: 'CROWN',
+                outfitStyle: 'ROBE',
+                color: '#00ffcc',
+                accentColor: '#ff00ff',
+                description: 'Randomizes Stats, Weapon & Cards Every 10s'
+            },
+            {
+                x: 652, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'AEGIS',
+                className: 'The Aegis',
+                weaponType: 'AEGIS',
+                weaponName: 'Aegis Shield',
+                hatStyle: 'KNIGHT_HELMET',
+                outfitStyle: 'ARMOR',
+                color: '#f1c40f',
+                accentColor: '#e67e22',
+                description: 'Shield Catches Mobs & Bullets; Wall Slam Damage'
+            },
+            {
+                x: 722, y: 230, width: 40, height: 60,
+                type: 'MANNEQUIN',
+                classId: 'HYPNOTIST',
+                className: 'The Hypnotist',
+                weaponType: 'HYPNOTIST',
+                weaponName: 'Mind Ray',
+                hatStyle: 'HALO',
+                outfitStyle: 'DARK_ROBE',
+                color: '#a29bfe',
+                accentColor: '#fd79a8',
+                description: 'Mind Control Projectile: Possess Non-Boss Enemies'
             }
         ]
     },
@@ -2009,7 +2255,8 @@ function spawnRoomEnemies(objects) {
     enemies = [];
     enemyProjectiles = [];
 
-    const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 70);
+    // Filter platforms to ensure enemies only spawn on playable non-boundary platforms inside playable area
+    const platforms = objects.filter(o => o.type === 'PLATFORM' && !o.isBoundary && o.width >= 70 && o.x >= 70 && o.y >= 70 && o.x + o.width <= canvas.width - 70);
     if (platforms.length === 0) return;
 
     if (currentFloor === 3) {
@@ -2026,15 +2273,16 @@ function spawnRoomEnemies(objects) {
             else if (i === 2) type = 'BARRICADE';
             else type = floor3Types[Math.floor(Math.random() * floor3Types.length)];
 
-            let spawnX = plat.x + 15 + Math.random() * Math.max(10, plat.width - 45);
-            let spawnY = plat.y - 35;
+            // Strict safe-bounds clamping: keep away from top-left wall and outer boundary edges
+            let spawnX = Math.max(90, Math.min(canvas.width - 120, plat.x + 15 + Math.random() * Math.max(10, plat.width - 45)));
+            let spawnY = Math.max(80, Math.min(canvas.height - 100, plat.y - 35));
 
             if (type === 'SHOCKWAVE_BRUTE') {
                 enemies.push({
                     id: i,
                     type: 'SHOCKWAVE_BRUTE',
                     x: spawnX,
-                    y: Math.max(60, spawnY - 20),
+                    y: Math.max(80, Math.min(canvas.height - 110, spawnY - 20)),
                     width: 44,
                     height: 44,
                     health: 55 + currentRoomIndex * 4,
@@ -2048,7 +2296,7 @@ function spawnRoomEnemies(objects) {
                     id: i,
                     type: 'DIAMOND_SENTRY',
                     x: spawnX,
-                    y: Math.max(50, spawnY - 50),
+                    y: Math.max(80, Math.min(canvas.height - 110, spawnY - 30)),
                     width: 32,
                     height: 32,
                     health: 35 + currentRoomIndex * 3,
@@ -2062,7 +2310,7 @@ function spawnRoomEnemies(objects) {
                     id: i,
                     type: 'BARRICADE',
                     x: spawnX,
-                    y: plat.y - 50,
+                    y: Math.max(80, Math.min(canvas.height - 110, plat.y - 50)),
                     width: 30,
                     height: 50,
                     health: 80 + currentRoomIndex * 5,
@@ -2075,7 +2323,7 @@ function spawnRoomEnemies(objects) {
                     id: i,
                     type: 'PHANTOM',
                     x: spawnX,
-                    y: Math.max(50, spawnY - 40),
+                    y: Math.max(80, Math.min(canvas.height - 110, spawnY - 30)),
                     width: 28,
                     height: 28,
                     health: 30 + currentRoomIndex * 3,
@@ -2089,7 +2337,7 @@ function spawnRoomEnemies(objects) {
                     id: i,
                     type: 'TRI_DART',
                     x: spawnX,
-                    y: Math.max(40, spawnY - 70),
+                    y: Math.max(80, Math.min(canvas.height - 110, spawnY - 40)),
                     width: 22,
                     height: 22,
                     vx: (Math.random() - 0.5) * 160,
@@ -2307,10 +2555,22 @@ function checkRoomCleared() {
     }
 }
 
+const MERCHANT_CARD_POOL = [
+    { id: 'DAMAGE_BOOST', title: 'Power Surge', rarity: 'COMMON', buff: '+5 Attack Damage', run: () => { player.damage = (player.damage || 20) + 5; } },
+    { id: 'SPEED_BOOST', title: 'Overclock', rarity: 'COMMON', buff: '+50 Movement Speed', run: () => { playerMoveSpeed += 50; } },
+    { id: 'CRIT_BOOST', title: 'Targeting Matrix', rarity: 'RARE', buff: '+15% Crit Chance', run: () => { player.crit = (player.crit || 0) + 0.15; } },
+    { id: 'MAX_HP', title: 'Nano Armor', rarity: 'RARE', buff: '+5 Max HP & Full Heal', run: () => { player.maxHealth += 5; player.health = player.maxHealth; } },
+    { id: 'FIRE_RATE', title: 'Rapid Trigger', rarity: 'RARE', buff: '+25% Fire Rate', run: () => { PLAYER_FIRE_RATE *= 0.75; } },
+    { id: 'MULTISHOT', title: 'Split Barrel', rarity: 'EPIC', buff: '+1 Extra Projectile', run: () => { player.multishot = (player.multishot || 1) + 1; } },
+    { id: 'BOUNCE_SHOT', title: 'Ricochet Shells', rarity: 'EPIC', buff: '+2 Projectile Bounces', run: () => { player.bounces = (player.bounces || 0) + 2; } },
+    { id: 'VAMPIRE_TOUCH', title: 'Siphon Core', rarity: 'LEGENDARY', buff: '+10% Life Leech on Hit', run: () => { player.lifesteal = (player.lifesteal || 0) + 0.1; } },
+    { id: 'HYPER_DASH', title: 'Warp Thrusters', rarity: 'LEGENDARY', buff: 'Invincible High Speed Dash', run: () => { player.dashSpeed = 1200; player.dashExplosiveTrail = true; } }
+];
+
 let currentMerchantItems = null;
 
 function generateMerchantItems() {
-    const pool = [...ALL_UPGRADES];
+    const pool = [...MERCHANT_CARD_POOL];
     const choices = [];
     for (let i = 0; i < 3 && pool.length > 0; i++) {
         const idx = Math.floor(Math.random() * pool.length);
@@ -2694,16 +2954,35 @@ function initLevel() {
 }
 
 function updateHealthUI() {
-    const container = document.getElementById('player-health-container');
-    if (!container) return;
-    
-    // Dynamically create pips based on maxHealth
-    container.innerHTML = '';
-    for (let i = 0; i < player.maxHealth; i++) {
-        const pip = document.createElement('div');
-        pip.classList.add('health-pip');
-        if (i >= player.health) pip.classList.add('empty');
-        container.appendChild(pip);
+    const healthFill = document.getElementById('player-health-bar-fill');
+    const healthText = document.getElementById('player-health-text');
+    const soulsContainer = document.getElementById('player-souls-container');
+    const soulsCount = document.getElementById('player-souls-count');
+
+    if (healthFill && healthText) {
+        const hPct = Math.max(0, Math.min(100, (player.health / player.maxHealth) * 100));
+        healthFill.style.width = hPct + '%';
+        healthText.innerText = `HP ${Math.ceil(player.health)} / ${player.maxHealth}`;
+
+        if (hPct < 25) {
+            healthFill.style.background = 'linear-gradient(90deg, #ff4757, #ff6b81)';
+            healthFill.style.boxShadow = '0 0 10px #ff4757';
+        } else if (hPct < 50) {
+            healthFill.style.background = 'linear-gradient(90deg, #e67e22, #f1c40f)';
+            healthFill.style.boxShadow = '0 0 10px #e67e22';
+        } else {
+            healthFill.style.background = 'linear-gradient(90deg, #00d2ff, #2ecc71)';
+            healthFill.style.boxShadow = '0 0 10px #00d2ff';
+        }
+    }
+
+    if (soulsContainer && soulsCount) {
+        if (player.weaponType === 'NECROMANCER' || (player.souls !== undefined && player.souls > 0)) {
+            soulsContainer.style.display = 'flex';
+            soulsCount.innerText = `${player.souls || 0} / ${player.maxSouls || 5}`;
+        } else {
+            soulsContainer.style.display = 'none';
+        }
     }
     
     const bossBar = document.getElementById('boss-health-bar');
@@ -3214,6 +3493,69 @@ window.addEventListener('mouseup', (e) => {
 function shoot(bonusCharge = 0) {
     if (player.health <= 0) return;
 
+    if (player.weaponType === 'NECROMANCER') {
+        let dx = mouseX - (player.x + player.width/2);
+        let dy = mouseY - (player.y + player.height/2);
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
+            dx = (player.velX >= 0) ? 1 : -1;
+            dy = 0;
+        }
+
+        if (bonusCharge >= 0.3 && player.souls > 0) {
+            const count = player.souls;
+            player.souls = 0;
+            updateHealthUI();
+            if (!player.skeletons) player.skeletons = [];
+            for (let i = 0; i < count; i++) {
+                player.skeletons.push({
+                    x: player.x + (i - (count - 1) / 2) * 20,
+                    y: player.y - 10,
+                    vx: (Math.random() - 0.5) * 120,
+                    vy: -150 - Math.random() * 100,
+                    width: 24,
+                    height: 32,
+                    health: 40,
+                    life: 20.0,
+                    attackTimer: 0
+                });
+                spawnParticles(player.x + player.width / 2, player.y, '#a29bfe', 12);
+            }
+            sfx.portal();
+            setShake(10, 0.2);
+        }
+
+        const angle = Math.atan2(dy, dx);
+        const speed = PLAYER_BULLET_SPEED;
+        const count = player.multishot || 1;
+        for (let i = 0; i < count; i++) {
+            const spreadAngle = angle + (i - (count - 1) / 2) * 0.2;
+            player.bullets.push({
+                x: player.x + player.width / 2,
+                y: player.y + player.height / 2,
+                vx: Math.cos(spreadAngle) * speed,
+                vy: Math.sin(spreadAngle) * speed,
+                radius: (player.bulletSize || 8) * 1.2,
+                life: 2.5,
+                color: '#a29bfe',
+                isSoulShot: true
+            });
+        }
+        player.fireCooldown = PLAYER_FIRE_RATE;
+        sfx.shoot();
+        return;
+    }
+
+    if (player.weaponType === 'VAMPIRE') {
+        if (player.isSwinging) return;
+        player.isSwinging = true;
+        player.swingProgress = 0;
+        player.swingCooldown = PLAYER_FIRE_RATE;
+        player.currentSwingCharge = bonusCharge;
+        player.swingHasHit = false;
+        sfx.init();
+        return;
+    }
+
     if (player.weaponType === 'SPEEDSTER') {
         if (player.isDashing) return;
         let dx = mouseX - (player.x + player.width/2);
@@ -3248,6 +3590,73 @@ function shoot(bonusCharge = 0) {
 
     let dx = mouseX - (player.x + player.width/2);
     let dy = mouseY - (player.y + player.height/2);
+
+    if (player.weaponType === 'AEGIS') {
+        player.isShielding = true;
+        player.fireCooldown = 0.15;
+        return;
+    }
+
+    if (player.weaponType === 'HYPNOTIST') {
+        let angle = Math.atan2(dy, dx);
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) angle = (player.velX >= 0) ? 0 : Math.PI;
+
+        if (player.possessedForm) {
+            const count = 3 + (player.multishot || 0);
+            for (let i = 0; i < count; i++) {
+                const spreadAngle = angle + (i - (count - 1) / 2) * 0.22;
+                player.bullets.push({
+                    x: player.x + player.width/2,
+                    y: player.y + player.height/2,
+                    vx: Math.cos(spreadAngle) * 850,
+                    vy: Math.sin(spreadAngle) * 850,
+                    radius: 8,
+                    life: 2.0,
+                    color: player.possessedForm.color || '#fd79a8',
+                    damageScale: 2.5
+                });
+            }
+        } else {
+            player.bullets.push({
+                x: player.x + player.width/2,
+                y: player.y + player.height/2,
+                vx: Math.cos(angle) * 750,
+                vy: Math.sin(angle) * 750,
+                radius: 12,
+                life: 3.0,
+                isHypnoBeam: true,
+                color: '#fd79a8'
+            });
+        }
+        player.fireCooldown = PLAYER_FIRE_RATE;
+        sfx.shoot();
+        return;
+    }
+
+    if (player.weaponType === 'GLITCH') {
+        let angle = Math.atan2(dy, dx);
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) angle = (player.velX >= 0) ? 0 : Math.PI;
+        const glitchColors = ['#00ffcc', '#ff00ff', '#f1c40f', '#00ffff', '#ff4757'];
+        const count = 2 + Math.floor(Math.random() * 3) + (player.multishot || 0);
+        for (let i = 0; i < count; i++) {
+            const spreadAngle = angle + (Math.random() - 0.5) * 0.4;
+            const spd = 600 + Math.random() * 400;
+            player.bullets.push({
+                x: player.x + player.width/2,
+                y: player.y + player.height/2,
+                vx: Math.cos(spreadAngle) * spd,
+                vy: Math.sin(spreadAngle) * spd,
+                radius: 4 + Math.random() * 8,
+                life: 1.5 + Math.random() * 1.0,
+                color: glitchColors[Math.floor(Math.random() * glitchColors.length)],
+                damageScale: 1.2 + Math.random() * 1.5,
+                bounces: 1
+            });
+        }
+        player.fireCooldown = PLAYER_FIRE_RATE;
+        sfx.shoot();
+        return;
+    }
 
     if (player.weaponType === 'BOOMERANG') {
         const count = player.boomerangCount || 1;
@@ -4009,6 +4418,12 @@ function updateEnemies(dt) {
         if (e.health <= 0) {
             sfx.win();
             spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 18);
+
+            if (player.weaponType === 'NECROMANCER') {
+                player.souls = Math.min((player.maxSouls || 5), (player.souls || 0) + (player.soulsPerKill || 1));
+                updateHealthUI();
+                spawnParticles(e.x + e.width / 2, e.y + e.height / 2, '#a29bfe', 15);
+            }
 
             // Hex-Splitter spawns 3 fast Hex-Shards when destroyed!
             if (e.type === 'HEX_SPLITTER') {
@@ -4854,6 +5269,43 @@ function update(timestamp) {
 
     // Update Player Bullets
     player.bullets = player.bullets.filter(p => {
+        if (p.isHypnoBeam) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+            if (p.life <= 0) return false;
+
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                if (e.health > 0 && Math.hypot((e.x + e.width/2) - p.x, (e.y + e.height/2) - p.y) < p.radius + e.width/2) {
+                    e.health = 0;
+                    player.possessedForm = { type: e.type, color: e.color, width: e.width, height: e.height };
+                    player.health = Math.min(player.maxHealth, player.health + 20);
+                    updateHealthUI();
+                    sfx.heal();
+                    setShake(10, 0.2);
+                    spawnParticles(e.x + e.width/2, e.y + e.height/2, '#fd79a8', 30);
+                    roomTransition.bannerText = `POSSESSED ${e.type}!`;
+                    roomTransition.bannerSubtext = `GAINED MOB ABILITIES & HEALED +20 HP`;
+                    roomTransition.active = true;
+                    roomTransition.phase = 'IN';
+                    roomTransition.progress = 0.5;
+                    setTimeout(() => { if (roomTransition.phase === 'IN') roomTransition.active = false; }, 1400);
+                    return false;
+                }
+            }
+
+            if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                if (Math.hypot((boss.x + boss.width/2) - p.x, (boss.y + boss.height/2) - p.y) < p.radius + boss.width/2) {
+                    bossTakeDamage(boss, 65);
+                    sfx.click();
+                    spawnParticles(p.x, p.y, '#fd79a8', 20);
+                    return false;
+                }
+            }
+            return p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height;
+        }
+
         if (p.isGrenade) {
             p.angle += dt * 10;
             p.vy += gravity * 0.8 * dt; 
@@ -5442,15 +5894,15 @@ function update(timestamp) {
         }
     }
 
-    // Update Sword
-    if (player.weaponType === 'SWORD' && player.isSwinging) {
+    // Update Sword & Vampire Claws
+    if ((player.weaponType === 'SWORD' || player.weaponType === 'VAMPIRE') && player.isSwinging) {
         player.swingProgress += dt * (1.0 / (PLAYER_FIRE_RATE || 0.4));
         if (player.swingProgress >= 1.0) {
             player.isSwinging = false;
             player.swingProgress = 0;
         }
 
-        // Sword Collision
+        // Sword / Claws Collision
         if (boss && boss.health > 0 && !player.swingHasHit) {
             const dx = (boss.x + boss.width/2) - (player.x + player.width/2);
             const dy = (boss.y + boss.height/2) - (player.y + player.height/2);
@@ -5467,7 +5919,7 @@ function update(timestamp) {
                 diff = Math.abs(diff);
 
                 const cone = 1.2 + (player.multishot - 1) * 0.5;
-                if (diff < cone || player.whirlwind) {
+                if (diff < cone || player.whirlwind || player.weaponType === 'VAMPIRE') {
                     let dmg = player.damage * (1 + (player.currentSwingCharge || 0) * 2);
                     if (player.sharpShooter && dist > 300) dmg *= 1.5;
                     
@@ -5479,10 +5931,11 @@ function update(timestamp) {
                     bossTakeDamage(boss, dmg);
                     player.swingHasHit = true;
 
-                    if (player.lifesteal && Math.random() < player.lifesteal) {
+                    if (player.weaponType === 'VAMPIRE' || (player.lifesteal && Math.random() < player.lifesteal)) {
                         if (player.health < player.maxHealth) {
                             player.health++;
                             updateHealthUI();
+                            spawnParticles(player.x + player.width/2, player.y + player.height/2, '#ff4757', 12);
                         }
                     }
 
@@ -5504,7 +5957,7 @@ function update(timestamp) {
             }
         }
 
-        // Sword Collision with Room Enemies
+        // Sword / Claws Collision with Room Enemies
         enemies.forEach(e => {
             if (e.health <= 0 || e.hitTimer > 0) return;
             const edx = (e.x + e.width/2) - (player.x + player.width/2);
@@ -5522,22 +5975,23 @@ function update(timestamp) {
                 diff = Math.abs(diff);
 
                 const cone = 1.2 + (player.multishot - 1) * 0.5;
-                if (diff < cone || player.whirlwind) {
+                if (diff < cone || player.whirlwind || player.weaponType === 'VAMPIRE') {
                     let dmg = player.damage * (1 + (player.currentSwingCharge || 0) * 2);
                     if (player.crit && Math.random() < player.crit) dmg *= 2.5;
                     e.health -= dmg;
                     e.hitTimer = 0.15;
                     spawnParticles(e.x + e.width/2, e.y + e.height/2, e.color, 10);
                     sfx.click();
-                    if (player.lifesteal && Math.random() < player.lifesteal && player.health < player.maxHealth) {
+                    if ((player.weaponType === 'VAMPIRE' || (player.lifesteal && Math.random() < player.lifesteal)) && player.health < player.maxHealth) {
                         player.health++;
                         updateHealthUI();
+                        spawnParticles(player.x + player.width/2, player.y + player.height/2, '#ff4757', 12);
                     }
                 }
             }
         });
 
-        // Sword Collision with Boss Minions
+        // Sword / Claws Collision with Boss Minions
         if (boss && boss.minions) {
             boss.minions.forEach(m => {
                 if (m.health <= 0) return;
@@ -5548,9 +6002,80 @@ function update(timestamp) {
                 if (mdist < reach + m.width/2) {
                     m.health = 0;
                     spawnParticles(m.x + m.width/2, m.y + m.height/2, m.color, 10);
+                    if (player.weaponType === 'VAMPIRE' && player.health < player.maxHealth) {
+                        player.health++;
+                        updateHealthUI();
+                        spawnParticles(player.x + player.width/2, player.y + player.height/2, '#ff4757', 12);
+                    }
                 }
             });
         }
+    }
+
+    // Update Necromancer Skeleton Minions
+    if (player.skeletons && player.skeletons.length > 0) {
+        player.skeletons = player.skeletons.filter(s => {
+            s.life -= dt;
+            if (s.life <= 0 || s.health <= 0) {
+                spawnParticles(s.x + s.width/2, s.y + s.height/2, '#a29bfe', 10);
+                return false;
+            }
+
+            s.vy = (s.vy || 0) + 900 * dt;
+            s.y += s.vy * dt;
+
+            // Platform collision
+            worldObjects.forEach(obj => {
+                if (obj.type === 'PLATFORM') {
+                    if (s.x + s.width > obj.currentX && s.x < obj.currentX + obj.width) {
+                        if (s.vy >= 0 && s.y + s.height >= obj.currentY && s.y + s.height - s.vy * dt <= obj.currentY + 16) {
+                            s.y = obj.currentY - s.height;
+                            s.vy = 0;
+                        }
+                    }
+                }
+            });
+
+            // Target nearest enemy or boss
+            let target = null;
+            let minD = 999999;
+            if (boss && boss.health > 0) {
+                const bd = Math.hypot((boss.x + boss.width/2) - (s.x + s.width/2), (boss.y + boss.height/2) - (s.y + s.height/2));
+                if (bd < minD) { minD = bd; target = boss; }
+            }
+            enemies.forEach(e => {
+                if (e.health > 0) {
+                    const ed = Math.hypot((e.x + e.width/2) - (s.x + s.width/2), (e.y + e.height/2) - (s.y + s.height/2));
+                    if (ed < minD) { minD = ed; target = e; }
+                }
+            });
+
+            if (target) {
+                const targetX = target.x + target.width/2;
+                const dir = Math.sign(targetX - (s.x + s.width/2));
+                s.vx = dir * 160;
+                s.x += s.vx * dt;
+
+                if (!s.attackTimer) s.attackTimer = 0;
+                s.attackTimer -= dt;
+                if (minD < 50 && s.attackTimer <= 0) {
+                    s.attackTimer = 0.5;
+                    const dmg = player.damage * 1.5;
+                    if (target === boss) {
+                        bossTakeDamage(boss, dmg);
+                    } else {
+                        target.health -= dmg;
+                        target.hitTimer = 0.15;
+                    }
+                    spawnParticles(target.x + target.width/2, target.y + target.height/2, '#a29bfe', 12);
+                    sfx.click();
+                }
+            } else {
+                s.vx = 0;
+            }
+
+            return true;
+        });
     }
 
     // Berserker Logic
@@ -5597,6 +6122,161 @@ function update(timestamp) {
                 }
             }
         });
+    }
+
+    // Glitch Class Mechanic - Every 10s, randomize player stats, weapon, and bought cards!
+    if (player.isGlitch && gameState === 'PLAYING') {
+        player.glitchTimer = (player.glitchTimer || 10.0) - dt;
+        if (player.glitchTimer <= 0) {
+            player.glitchTimer = 10.0;
+            const availableWeapons = ['GUN', 'SWORD', 'BOOMERANG', 'GRENADE', 'WAND', 'SPEEDSTER', 'NECROMANCER', 'VAMPIRE', 'AEGIS', 'HYPNOTIST'];
+            const randomWeapon = availableWeapons[Math.floor(Math.random() * availableWeapons.length)];
+            player.weaponType = randomWeapon;
+            player.damage = Math.floor(10 + Math.random() * 45);
+            playerMoveSpeed = Math.floor(200 + Math.random() * 250);
+            PLAYER_FIRE_RATE = 0.15 + Math.random() * 0.45;
+            player.crit = Math.random() * 0.4;
+            player.multishot = 1 + Math.floor(Math.random() * 3);
+
+            const numUpgrades = 1 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < numUpgrades; i++) {
+                const randomUpgrade = ALL_UPGRADES[Math.floor(Math.random() * ALL_UPGRADES.length)];
+                if (randomUpgrade && randomUpgrade.run) randomUpgrade.run();
+            }
+
+            sfx.bossExplode();
+            setShake(15, 0.35);
+            spawnParticles(player.x + player.width/2, player.y + player.height/2, '#00ffcc', 40);
+            roomTransition.bannerText = "👾 GLITCH RANDOMIZED!";
+            roomTransition.bannerSubtext = `NEW WEAPON: ${randomWeapon} | DMG: ${player.damage}`;
+            roomTransition.active = true;
+            roomTransition.phase = 'IN';
+            roomTransition.progress = 0.5;
+            setTimeout(() => { if (roomTransition.phase === 'IN') roomTransition.active = false; }, 1500);
+        }
+    }
+
+    // Aegis Class Mechanic - Shielding, projectile & mob catching, and catapult launching
+    if (player.weaponType === 'AEGIS') {
+        const isHoldingShield = (touchKeys.interact || isMouseDown || isShootKeyDown) && gameState === 'PLAYING' && !dialogueActive;
+        player.isShielding = isHoldingShield;
+
+        if (!player.heldProjectiles) player.heldProjectiles = [];
+        if (!player.heldMobs) player.heldMobs = [];
+
+        if (player.isShielding) {
+            const aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
+            const shieldCenterX = player.x + player.width/2 + Math.cos(aimAngle) * 45;
+            const shieldCenterY = player.y + player.height/2 + Math.sin(aimAngle) * 45;
+
+            enemyProjectiles = enemyProjectiles.filter(p => {
+                const dist = Math.hypot(p.x - shieldCenterX, p.y - shieldCenterY);
+                if (dist < 45) {
+                    player.heldProjectiles.push({ color: p.color || '#ff0055', radius: p.radius || 6 });
+                    spawnParticles(p.x, p.y, '#f1c40f', 8);
+                    sfx.click();
+                    return false;
+                }
+                return true;
+            });
+
+            enemies.forEach(e => {
+                if (e.health > 0 && !e.caughtInShield) {
+                    const edx = (e.x + e.width/2) - shieldCenterX;
+                    const edy = (e.y + e.height/2) - shieldCenterY;
+                    if (Math.hypot(edx, edy) < 45) {
+                        e.caughtInShield = true;
+                        e.health = 0;
+                        player.heldMobs.push({ type: e.type, color: e.color || '#e74c3c', width: e.width || 30, height: e.height || 30 });
+                        spawnParticles(e.x + e.width/2, e.y + e.height/2, '#f1c40f', 15);
+                        sfx.click();
+                    }
+                }
+            });
+        } else if (player.heldProjectiles.length > 0 || player.heldMobs.length > 0) {
+            const aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
+
+            player.heldProjectiles.forEach(hp => {
+                const spread = (Math.random() - 0.5) * 0.3;
+                player.bullets.push({
+                    x: player.x + player.width/2,
+                    y: player.y + player.height/2,
+                    vx: Math.cos(aimAngle + spread) * 900,
+                    vy: Math.sin(aimAngle + spread) * 900,
+                    radius: hp.radius * 1.5,
+                    life: 2.5,
+                    color: '#f1c40f',
+                    damageScale: 2.5
+                });
+            });
+            player.heldProjectiles = [];
+
+            if (!player.launchedMobs) player.launchedMobs = [];
+            player.heldMobs.forEach(hm => {
+                player.launchedMobs.push({
+                    x: player.x + player.width/2,
+                    y: player.y + player.height/2,
+                    vx: Math.cos(aimAngle + (Math.random() - 0.5) * 0.2) * 800,
+                    vy: Math.sin(aimAngle + (Math.random() - 0.5) * 0.2) * 800,
+                    width: hm.width,
+                    height: hm.height,
+                    color: hm.color,
+                    life: 3.0
+                });
+            });
+            player.heldMobs = [];
+
+            sfx.shoot();
+            setShake(10, 0.2);
+        }
+
+        if (player.launchedMobs && player.launchedMobs.length > 0) {
+            player.launchedMobs = player.launchedMobs.filter(lm => {
+                lm.x += lm.vx * dt;
+                lm.y += lm.vy * dt;
+                lm.life -= dt;
+
+                let hitWall = false;
+                if (lm.x <= 50 || lm.x + lm.width >= canvas.width - 50 || lm.y <= 50 || lm.y + lm.height >= canvas.height - 50) {
+                    hitWall = true;
+                }
+                worldObjects.forEach(w => {
+                    if (w.type === 'PLATFORM' && lm.x + lm.width > w.currentX && lm.x < w.currentX + w.width && lm.y + lm.height > w.currentY && lm.y < w.currentY + w.height) {
+                        hitWall = true;
+                    }
+                });
+
+                if (hitWall) {
+                    spawnParticles(lm.x, lm.y, lm.color, 25);
+                    setShake(8, 0.15);
+                    sfx.bossExplode();
+
+                    if (boss && boss.health > 0) {
+                        if (Math.hypot((boss.x + boss.width/2) - lm.x, (boss.y + boss.height/2) - lm.y) < 100) {
+                            bossTakeDamage(boss, 75);
+                        }
+                    }
+                    enemies.forEach(e => {
+                        if (e.health > 0 && Math.hypot((e.x + e.width/2) - lm.x, (e.y + e.height/2) - lm.y) < 100) {
+                            e.health -= 60;
+                            e.hitTimer = 0.2;
+                        }
+                    });
+                    return false;
+                }
+
+                if (boss && boss.health > 0 && boss.state !== 'DYING') {
+                    if (Math.hypot((boss.x + boss.width/2) - lm.x, (boss.y + boss.height/2) - lm.y) < lm.width/2 + boss.width/2) {
+                        bossTakeDamage(boss, 90);
+                        spawnParticles(lm.x, lm.y, '#f1c40f', 30);
+                        sfx.bossExplode();
+                        return false;
+                    }
+                }
+
+                return lm.life > 0;
+            });
+        }
     }
 
     const isFiring = (touchKeys.interact || isMouseDown || isShootKeyDown) && gameState === 'PLAYING' && !dialogueActive;
@@ -6455,6 +7135,70 @@ function draw() {
     } else {
         drawPlayerAvatar(ctx, player.x, player.y, player.width, player.height, player.color, player.eyeStyle);
 
+        // Aegis Active Shield Visual
+        if (player.isShielding && player.weaponType === 'AEGIS') {
+            ctx.save();
+            const aimAngle = Math.atan2(mouseY - (player.y + player.height/2), mouseX - (player.x + player.width/2));
+            const sx = player.x + player.width/2 + Math.cos(aimAngle) * 45;
+            const sy = player.y + player.height/2 + Math.sin(aimAngle) * 45;
+
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#f1c40f';
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + player.height/2, 50, aimAngle - 0.9, aimAngle + 0.9);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + player.height/2, 50, aimAngle - 0.8, aimAngle + 0.8);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(241, 196, 15, 0.25)';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 35, 0, Math.PI * 2);
+            ctx.fill();
+
+            const totalCaught = (player.heldProjectiles ? player.heldProjectiles.length : 0) + (player.heldMobs ? player.heldMobs.length : 0);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`🛡️ ${totalCaught}`, sx, sy - 15);
+            ctx.restore();
+        }
+
+        // Hypnotist Possessed Form Visual Aura
+        if (player.possessedForm) {
+            ctx.save();
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#fd79a8';
+            ctx.strokeStyle = '#fd79a8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + player.height/2, player.width * 0.9, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fd79a8';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`POSSESSED: ${player.possessedForm.type}`, player.x + player.width/2, player.y - 12);
+            ctx.restore();
+        }
+
+        // Glitch Timer Floating Visual
+        if (player.isGlitch && player.glitchTimer !== undefined) {
+            ctx.save();
+            ctx.fillStyle = '#00ffcc';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#00ffcc';
+            ctx.fillText(`GLITCH: ${Math.ceil(player.glitchTimer)}s`, player.x + player.width/2, player.y - 15);
+            ctx.restore();
+        }
+
         // Charge indicator
         if (player.isCharging && player.chargeTime > 0.1) {
             ctx.strokeStyle = '#fff';
@@ -6552,33 +7296,81 @@ function draw() {
         }
     });
 
-    // Draw Sword
-    if (player.weaponType === 'SWORD' && player.health > 0 && !player.throwingSword) {
+    // Draw Aegis Launched Flying Mobs
+    if (player.launchedMobs) {
+        player.launchedMobs.forEach(lm => {
+            ctx.save();
+            ctx.translate(lm.x, lm.y);
+            ctx.rotate(gameTime * 20);
+            ctx.fillStyle = lm.color || '#e74c3c';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#f1c40f';
+            ctx.fillRect(-lm.width/2, -lm.height/2, lm.width, lm.height);
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(-lm.width/2, -lm.height/2, lm.width, lm.height);
+            ctx.restore();
+        });
+    }
+
+    // Draw Necromancer Skeletons
+    if (player.skeletons) {
+        player.skeletons.forEach(s => {
+            ctx.save();
+            ctx.translate(s.x + s.width/2, s.y + s.height/2);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#a29bfe';
+            ctx.fillRect(-s.width/2, -s.height/2, s.width, s.height);
+            // Skeleton face
+            ctx.fillStyle = '#111';
+            ctx.fillRect(-6, -8, 4, 4);
+            ctx.fillRect(2, -8, 4, 4);
+            ctx.fillRect(-4, 2, 8, 3);
+            ctx.restore();
+        });
+    }
+
+    // Draw Sword & Vampire Claws
+    if ((player.weaponType === 'SWORD' || player.weaponType === 'VAMPIRE') && player.health > 0 && !player.throwingSword) {
         const dx = mouseX - (player.x + player.width/2);
         const dy = mouseY - (player.y + player.height/2);
         const angle = Math.atan2(dy, dx);
         ctx.save();
         ctx.translate(player.x + player.width/2, player.y + player.height/2);
-        
-        if (player.whirlwind && player.isSwinging) {
-            ctx.beginPath();
-            const reach = (player.swordLength || 70) * (player.multishot > 1 ? 1.2 : 1) + player.width/2;
-            ctx.arc(0, 0, reach, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255, 255, 255, ${1.0 - player.swingProgress})`;
-            ctx.fill();
-        }
 
-        let sr = -0.6;
-        if (player.isSwinging) sr = -0.8 + (player.swingProgress * 1.6);
-        ctx.rotate(angle + sr + Math.PI/2);
-        const sl = (player.swordLength || 70) * (1 + player.swingProgress * 0.1) * (player.bulletSize/6);
-        const sw = 8 * (player.bulletSize/6);
-        ctx.fillStyle = '#fff';
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = player.color;
-        ctx.fillRect(-sw/2, -sl, sw, sl);
-        ctx.fillStyle = '#444';
-        ctx.fillRect(-sw * 2, -10, sw * 4, 5);
+        if (player.weaponType === 'VAMPIRE') {
+            if (player.isSwinging) {
+                ctx.beginPath();
+                const reach = 65 + player.width/2;
+                ctx.arc(0, 0, reach, angle - 0.7, angle + 0.7);
+                ctx.strokeStyle = `rgba(255, 71, 87, ${1.0 - player.swingProgress})`;
+                ctx.lineWidth = 14;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#ff4757';
+                ctx.stroke();
+            }
+        } else if (player.weaponType === 'SWORD') {
+            if (player.whirlwind && player.isSwinging) {
+                ctx.beginPath();
+                const reach = (player.swordLength || 70) * (player.multishot > 1 ? 1.2 : 1) + player.width/2;
+                ctx.arc(0, 0, reach, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${1.0 - player.swingProgress})`;
+                ctx.fill();
+            }
+
+            let sr = -0.6;
+            if (player.isSwinging) sr = -0.8 + (player.swingProgress * 1.6);
+            ctx.rotate(angle + sr + Math.PI/2);
+            const sl = (player.swordLength || 70) * (1 + player.swingProgress * 0.1) * (player.bulletSize/6);
+            const sw = 8 * (player.bulletSize/6);
+            ctx.fillStyle = '#fff';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = player.color;
+            ctx.fillRect(-sw/2, -sl, sw, sl);
+            ctx.fillStyle = '#444';
+            ctx.fillRect(-sw * 2, -10, sw * 4, 5);
+        }
         ctx.restore();
     }
 

@@ -11,17 +11,15 @@
         <canvas id="gameCanvas"></canvas>
         <div id="ui" style="display: none;">
             <div class="ui-panel">
-                <div id="player-health-container">
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
-                    <div class="health-pip"></div>
+                <div id="player-health-wrapper" style="display: flex; align-items: center; gap: 12px;">
+                    <div id="player-health-bar-bg">
+                        <div id="player-health-bar-fill"></div>
+                        <span id="player-health-text">HP 10 / 10</span>
+                    </div>
+                    <div id="player-souls-container" style="display: none; align-items: center; gap: 4px; font-weight: bold; font-size: 11px; color: #a29bfe; background: rgba(142, 68, 173, 0.3); border: 1px solid #8e44ad; padding: 3px 8px; border-radius: 6px;">
+                        <span>💀 SOULS:</span>
+                        <span id="player-souls-count">0 / 5</span>
+                    </div>
                 </div>
                 <div id="rush-counter" style="color: rgba(255,255,255,0.4); font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums;">FLOOR 1 OF 10</div>
                 <div id="infinite-counter" style="display: none; color: #ffa502; font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums;">DEFEATED: 0</div>
